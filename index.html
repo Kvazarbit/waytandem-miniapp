@@ -1840,6 +1840,14 @@
             z-index: 2;
         }
 
+        .pickup-point-pin.event-choice-pin {
+            background: #fff5d8;
+            border: 2px dashed #d97706;
+        }
+        .event-choice-line {
+            filter: drop-shadow(0 0 1px #fff);
+        }
+
         .crew-route-line {
             stroke-linecap: round;
             filter: drop-shadow(0 0 6px rgba(56,189,248,0.55));
@@ -5052,6 +5060,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     if (_pendingRefreshMap) refreshMap();
                     else if (mapPeopleLayerStale()) refreshMap();   // D218/D230: a new participant reaches the visible layer and its count
                     else if (shouldRenderCrewMembersOnMap(S.activeTrip)) renderCrewMembersOnMap();
+                    else if (!S.activeTrip) renderEventChoiceLine();
                     persistCriticalState(); // Persist after each successful poll
                 } finally {
                     pollInFlight = false;
@@ -5641,6 +5650,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (S.currentScreen !== 'explore' && typeof switchScreen === 'function') switchScreen('explore');
             if (document.getElementById('sheet')?.classList.contains('open') && typeof closeSheet === 'function') closeSheet();
             if (_isDriverRole(S.userRole) && m.scope === 'incoming') showIncomingPickupOnMap(m, { focus: false });
+            if (m.scope && !S.activeTrip && S.map) {
+                S._choiceMatchKey = pendingRowKey(m);
+                renderEventChoiceLine();
+            }
             const pts = requestPersonMapPoints(m, pid);
             return pts.length ? fitMapCoordsAboveOverlays(pts, 15) : false;
         }
@@ -6423,7 +6436,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         async function refreshMap() {
             if (!S.apiBase) return;
             const crews = await api('/api/v3/map/crews');
-            if (!crews) return;
+            if (!crews) {
+                if (S.map && (S._eventChoiceLine || S._routePolyline)) renderCrewMembersOnMap();
+                return;
+            }
             const focusedDirIdForPassengers = mapFocusedDirectionId();
             let passengers = [];
             let crewMembersById = new Map();
@@ -6629,6 +6645,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (ev) _pushMapCoord(coords, ev.lat, ev.lng);
             if (own) _pushMapCoord(coords, own.lat, own.lng);
             if (!coords.length) return;   // no anchor yet: wait for the event / own point instead of spending the flag
+            S._eventChoiceLine?.getLatLngs?.().forEach(p => _pushMapCoord(coords, p.lat, p.lng));
             visibleMapCrewsForContext(S.mapCrews).forEach(c => _pushMapCoord(coords, c.lat, c.lng));
             visibleMapPassengersForContext(S.mapPassengers).forEach(p => _pushMapCoord(coords, p.lat, p.lng));
             const seen = new Set();
@@ -6727,7 +6744,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 // А5: коли на карті «Схема збору», пін події в її кінці лишається за будь-якої лінзи.
                 const tripScheme = !!S.activeTrip && String(S.activeTrip.direction_id || '') === String(focusedDirId)
                     && shouldRenderCrewMembersOnMap(S.activeTrip);
-                if (eventFilter !== 'all' && eventFilter !== 'event' && !tripScheme) return [];
+                if (eventFilter !== 'all' && eventFilter !== 'event' && !tripScheme && !eventChoiceStart()) return [];
                 const point = eventPointForMapContext({ dirId: focusedDirId });
                 return point ? [point] : [];
             }
@@ -9892,6 +9909,12 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 }
                 if (ef === 'event' || ef === 'all') {
                     const pt = eventPointForMapContext(context);
+                    const start = eventChoiceStart(context);
+                    if (start && pt) {
+                        _pushMapCoord(coords, start.lat, start.lng);
+                        const via = eventChoicePreview(context)?.point;
+                        if (via) _pushMapCoord(coords, via.lat, via.lng);
+                    }
                     if (pt && pt.lat != null && pt.lng != null) _pushMapCoord(coords, pt.lat, pt.lng);
                 }
                 if (ef === 'drivers' || ef === 'all') {
@@ -18552,11 +18575,95 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             }).addTo(S.map);
         }
 
+        // A dashed preview never enters buildPickupScheme or changes the agreed crew.
+        function eventChoiceStart(context = mapContextScoped()) {
+            if (context?.kind !== 'subscription' || S.activeTrip || S.subscriptionSearchHeld || !S.userId) return null;
+            const sub = activeSubscriptionForRadar();
+            if (directionIdForRadar(sub) !== context.dirId || S.journey?.search_held || S.journey?.journey_ended) return null;
+            if (!_isDriverRole(sub?.role)) return passiveOwnWaitingPoint(context);
+            // Only my published car start. A request, a different crew or live GPS cannot supply it.
+            const car = (S.mapCrews || []).find(c =>
+                String(c?.organizer_id) === String(S.userId) && String(c?.direction_id) === String(context.dirId)
+                && c.crew_id === `web_${S.userId}_${context.dirId}`);
+            return car ? firstFiniteLatLng([car.lat, car.lng]) : null;
+        }
+
+        // Only one proposal at a time: the request selected with 📍, the open card, or the first current row.
+        function eventChoicePreview(context) {
+            const rows = pendingMatchesForDirection(context.dirId);
+            const selected = rows.find(m => pendingRowKey(m) === S._choiceMatchKey);
+            const panel = document.querySelector('#handshake-panel.open');
+            const shown = panel?.dataset;
+            const confirm = panel?.querySelector('[data-confirm-card]')?.dataset;
+            const reading = shown?.shownPartner || confirm?.confirmPartner;
+            const caseId = shown?.shownCase || confirm?.confirmCard;
+            const visible = rows.find(m => String(m.partner_id) === reading &&
+                (!shown?.shownDir || Number(shown.shownDir) === context.dirId) &&
+                (!caseId || String(m.case_id) === caseId));
+            const proposal = !rows.length && Number(S.proposedMatch?.direction_id) === context.dirId
+                && !isManualSearchSubscriptionDirection(context.dirId) ? S.proposedMatch : null;
+            // A withdrawn card may stay open for acknowledgement. It cannot hide a new live request.
+            const m = selected || visible || rows[0] || proposal;
+            const id = Number(m?.partner_id || m?.sender_id || m?.target_id);
+            if (!id || id === Number(S.userId)) return null;
+            const driver = _isDriverRole(activeSubscriptionForRadar()?.role);
+            const sameEvent = row => Number(row?.direction_id) === context.dirId;
+            let point;
+            if (driver) {
+                if (m.points?.pickup_hidden || m.pickup_hidden) return null;
+                // A proposal can use an event pin. A pending request must use its disclosed pickup.
+                const p = m === proposal
+                    ? (S.mapPassengers || []).find(x => sameEvent(x) && Number(x.user_id) === id && x.point_source === 'event')
+                    : m.points ? m.points.pickup : { lat: m.pickup_lat, lng: m.pickup_lng };
+                point = firstFiniteLatLng([p?.lat, p?.lng]);
+            } else {
+                const car = (S.mapCrews || []).find(c => sameEvent(c) && Number(c.organizer_id) === id);
+                point = firstFiniteLatLng([car?.lat, car?.lng]);
+            }
+            return point ? { driver, id, point } : null;
+        }
+
+        function renderEventChoiceLine() {
+            if (!S.map) return;
+            if (S._choiceMatchKey && !S.pendingMatches.some(m => pendingRowKey(m) === S._choiceMatchKey)) S._choiceMatchKey = null;
+            const context = mapContextScoped();
+            const start = eventChoiceStart(context);
+            const end = start && eventPointForMapContext(context);
+            const preview = end && eventChoicePreview(context);
+            const via = preview?.point;
+            const points = end ? [[start.lat, start.lng], [end.lat, end.lng]] : [];
+            if (via) points.splice(preview.driver ? 1 : 0, 0, [via.lat, via.lng]);
+            // Reuse a stable layer during polling. The ordinary person/car pin takes precedence.
+            const incomingPin = via && S._incomingPickupMarkerKey === `${preview.id}:${context.dirId}:${via.lat},${via.lng}`;
+            const showPin = via && (preview.driver
+                ? !incomingPin && !visibleMapPassengersForContext(S.mapPassengers).some(p => Number(p.user_id) === preview.id)
+                : !visibleMapCrewsForContext(S.mapCrews).some(c => Number(c.organizer_id) === preview.id));
+            const key = end ? JSON.stringify([points, showPin, preview?.driver]) : '';
+            if (key === S._eventChoiceKey) return;
+            if (S._eventChoiceLine) S.map.removeLayer(S._eventChoiceLine);
+            if (S._eventChoicePin) S.map.removeLayer(S._eventChoicePin);
+            S._eventChoiceLine = S._eventChoicePin = null;
+            S._eventChoiceKey = key;
+            if (!end) return;
+            if (showPin) {
+                S._eventChoicePin = L.marker([via.lat, via.lng], {
+                    interactive: false, keyboard: false,
+                    icon: L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+                        html: `<div class="pickup-point-pin event-choice-pin" aria-hidden="true">${preview.driver ? '👤' : '🚗'}</div>` })
+                }).addTo(S.map);
+            }
+            S._eventChoiceLine = L.polyline(points, {
+                className: 'event-choice-line', color: preview ? '#d97706' : '#8043c2', weight: 3, opacity: 0.9,
+                dashArray: '7 7', lineCap: 'round', interactive: false
+            }).addTo(S.map);
+        }
+
         function renderCrewMembersOnMap() {
             const explicitFrame = !!S._mapFrameExplicit;   // D167: set only by an explicit filter/context choice
             S._mapFrameExplicit = false;
             // Local selection only: relation to a known pickup place, never a GPS route.
             if (!S.map) return;
+            renderEventChoiceLine();
             const removeAgreementRoute = () => {
                 clearSelectedPickupRelation();
                 if (S._routePolyline) { S.map.removeLayer(S._routePolyline); S._routePolyline = null; }
@@ -18674,7 +18781,6 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     color: '#38bdf8',
                     weight: 4,
                     opacity: 0.78,
-                    dashArray: '8 5',
                     className: 'crew-route-line',
                     interactive: false
                 }).addTo(S.map) : null;
