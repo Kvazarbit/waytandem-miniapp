@@ -4208,15 +4208,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         function clearLiveLocationConsent() {
             try { localStorage.removeItem(_stateKey('live_location_consent')); } catch (_) { }
-            try {
-                const prefix = _stateKey('live_location_declined_');
-                const toRemove = [];
-                for (let i = 0; i < localStorage.length; i++) {
-                    const k = localStorage.key(i);
-                    if (k && k.indexOf(prefix) === 0) toRemove.push(k);
-                }
-                toRemove.forEach(k => localStorage.removeItem(k));
-            } catch (_) { }
+            // Empty trip during hydration invalidates sharing, never a user's saved "Not now".
+            // Only explicit enable removes the decline for that request.
         }
 
         // Persisted per-trip decline so the prompt is NOT re-shown after reload/refocus.
@@ -5289,15 +5282,49 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return compactSubBarText(raw, uiText('партнера'));
         }
 
+        // Відмінюємо тільки відомі повні збіги. Для інших профілів підпис не вимагає відмінка.
+        function participationName(raw, withDriver) {
+            const name = typeof raw === 'string' ? raw.trim() : '';
+            if (!name || /^(водій|партнер|попутник|пасажир|driver|passenger)$/i.test(name)
+                || name === uiText('Водій') || name === uiText('Партнер')) {
+                return uiText(withDriver ? 'Ви їдете з водієм' : 'Чекаємо відповіді');
+            }
+            const forms = {
+                Андрій: ['Андрія', 'Андрієм'], Богдан: ['Богдана', 'Богданом'], Іван: ['Івана', 'Іваном'],
+                Ірина: ['Ірини', 'Іриною'], Максим: ['Максима', 'Максимом'], Марія: ['Марії', 'Марією'],
+                Оксана: ['Оксани', 'Оксаною'], Олег: ['Олега', 'Олегом'], Олена: ['Олени', 'Оленою'],
+                Олександр: ['Олександра', 'Олександром'], Петро: ['Петра', 'Петром'], Руслан: ['Руслана', 'Русланом'],
+                Сергій: ['Сергія', 'Сергієм'], Тарас: ['Тараса', 'Тарасом'], Юля: ['Юлі', 'Юлею']
+            };
+            const uk = (S.lang || 'uk') === 'uk';
+            const pair = uk && Object.hasOwn(forms, name) ? forms[name] : null;
+            if (uk && !pair && !/^(?:[@#]|[a-z0-9_.-]+$)/i.test(name)) {
+                return uiFmt(withDriver ? 'Ваш водій — {name}' : 'Чекаємо відповіді · {name}', { name });
+            }
+            return uiFmt(withDriver ? 'Ви їдете з {name}' : 'Чекаємо відповіді {name}',
+                { name: pair ? pair[withDriver ? 1 : 0] : name });
+        }
+
+        function waitingForReply(match) {
+            return participationName(match?.target_name || match?.partner_name, false);
+        }
+
+        function reservationTitle(trip) {
+            if (trip?.viewer_role !== 'passenger') return uiText('Екіпаж домовився');
+            const driver = Array.isArray(trip.members) && trip.members.find(m => m?.role === 'driver'
+                && (!trip.driver_id || !m.user_id || String(m.user_id) === String(trip.driver_id)));
+            return participationName(driver?.name || trip.driver_name, true);
+        }
+
         function pendingMatchSubBarLabel(matches, scope) {
             if (matches.length === 1) {
                 const partner = pendingMatchPartnerName(matches[0], scope);
                 if ((S.lang || 'uk') !== 'uk') {   // D395: other languages through the catalogue; uk keeps its own lines below
-                    return scope === 'incoming' ? uiFmt('📩 Новий запит: {name}', { name: partner }) : uiFmt('⏳ Чекаємо підтвердження: {name}', { name: partner });
+                    return scope === 'incoming' ? uiFmt('📩 Новий запит: {name}', { name: partner }) : '⏳ ' + waitingForReply(matches[0]);
                 }
                 return scope === 'incoming'
                     ? `📩 Новий запит: ${partner}`
-                    : `⏳ Чекаємо підтвердження: ${partner}`;
+                    : `⏳ ${waitingForReply(matches[0])}`;
             }
             return scope === 'incoming'
                 ? `📩 ${uiCount('requests', matches.length)}`   // D395 U1: «2 запити», not «2 запитів»
@@ -5825,7 +5852,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             }
             const emptyHtml = !rows && !proposedHtml
                 ? `<div data-map-pending-empty="true" style="padding:14px 0;font-size:13px;line-height:1.5;">${S.activeTrip
-                    ? uiHtml('🤝 Екіпаж домовився · {title}. Наступні дії — на карті.', { title: S.activeTrip.direction_title || uiText('Подія') })
+                    ? uiHtml('🤝 {status} · {title}. Наступні дії — на карті.', { status: reservationTitle(S.activeTrip), title: S.activeTrip.direction_title || uiText('Подія') })
                     : uiText('Активних запитів немає. Пошук можна продовжити на карті.')}</div>`
                 : '';
             const html = `
@@ -6321,13 +6348,23 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return _tgLocationInit;
         }
 
-        // One position from Telegram: ok({ lat, lng, acc }) or fail(code) — 1: the person refused, 2: no position.
-        function telegramLocateOnce(lm, ok, fail) {
+        // Only an explicit tap may ask. Watch ticks, hydration and wake never display a permission dialog.
+        let _tgGpsPrompt = null;
+        function telegramLocateOnce(lm, ok, fail, tapIsCurrent = null) {
+            const user = S.userId;
             let settled = false, timer = null;
-            const settle = (fn, arg) => { if (settled) return; settled = true; clearTimeout(timer); fn(arg); };
-            timer = setTimeout(() => settle(fail, 2), TG_LOCATION_ANSWER_MS);
-            telegramLocationReady(lm).then(() => {
+            const valid = () => !settled && S.userId === user && !document.hidden && (!tapIsCurrent || tapIsCurrent());
+            const settle = (fn, arg) => {
                 if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                if (_tgGpsPrompt === settle) _tgGpsPrompt = null;
+                if (S.userId === user) fn(arg);
+            };
+            const timeout = () => setTimeout(() => settle(fail, 2), TG_LOCATION_ANSWER_MS);
+            const request = () => {
+                if (!valid()) { settle(fail, 2); return; }
+                if (!tapIsCurrent && (!lm.isAccessGranted || gpsDeclined())) { settle(fail, 1); return; }
                 try {
                     lm.getLocation(data => {
                         if (!data) { settle(fail, lm.isLocationAvailable === false ? 2 : 1); return; }
@@ -6336,24 +6373,69 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         settle(ok, { lat, lng, acc: data.horizontal_accuracy });
                     });
                 } catch (_) { settle(fail, 2); }
+            };
+            if (tapIsCurrent) {
+                if (_tgGpsPrompt) return;
+                _tgGpsPrompt = settle;
+            }
+            timer = timeout();
+            telegramLocationReady(lm).then(() => {
+                if (!valid()) { settle(fail, 2); return; }
+                if (!tapIsCurrent || (!telegramLocationRefused(lm) && !gpsDeclined())) { request(); return; }
+                // Retry in Telegram itself, only after this tap. No navigation or fallback to another GPS provider.
+                clearTimeout(timer);
+                try {
+                    window.Telegram.WebApp.showPopup({
+                        title: 'GPS',
+                        message: uiText('Доступ до GPS відхилено') + '. ' + uiText('Спробувати ще раз') + '?',
+                        buttons: [
+                            { id: 'retry', type: 'default', text: uiText('Спробувати ще') },
+                            { id: 'cancel', type: 'default', text: uiText('Не зараз') }
+                        ]
+                    }, id => {
+                        if (settled) return;
+                        if (id !== 'retry') { settle(fail, 0); return; }
+                        timer = timeout();
+                        request();
+                    });
+                } catch (_) { settle(fail, 2); }
             });
         }
 
-        // Telegram asked once and the person refused: the next tap opens Telegram's location settings for this bot
-        // (openSettings works only from a tap) instead of asking in vain.
         function telegramLocationRefused(lm) {
             return !!(lm && lm.isInited && lm.isAccessRequested && !lm.isAccessGranted);
         }
 
-        function openTelegramLocationSettings(lm) {
-            try { lm.openSettings(); } catch (_) { }
-            showToast(uiText('Дозвольте доступ до місця в налаштуваннях бота'), '');
+        // A refusal is local to this user. It never grants access and survives a missing trip on reload.
+        const _gpsRefusals = new Set();
+        function gpsDeclined() {
+            const key = _stateKey('gps_declined');
+            if (_gpsRefusals.has(key)) return true;
+            try { return localStorage.getItem(key) === '1'; } catch (_) { return false; }
+        }
+        function rememberGpsRefusal() {
+            const key = _stateKey('gps_declined');
+            _gpsRefusals.add(key);
+            try { localStorage.setItem(key, '1'); } catch (_) { }
+            try { localStorage.removeItem(liveLocationConsentKey()); } catch (_) { }
+            S._lastKnownPos = null;
+            stopMyLocationWatch();
+            stopLocationTracking(false);
+        }
+        function clearGpsRefusal() {
+            if (!gpsDeclined()) return;
+            const key = _stateKey('gps_declined');
+            _gpsRefusals.delete(key);
+            try {
+                localStorage.removeItem(liveLocationConsentKey());
+                localStorage.removeItem(key);
+            } catch (_) { }
         }
 
         // The 📍 dot inside Telegram: a fresh position every few seconds while the page is visible, nothing while the
         // screen is dark, at once when it comes back — no new question. Returns stop().
         function startTelegramLocationWatch(lm, onPos, onFail) {
-            const w = { stopped: false, timer: null, busy: false };
+            const w = { stopped: false, timer: null, busy: false, first: true };
             const tick = () => {
                 w.timer = null;
                 if (w.stopped || w.busy || document.hidden) return;
@@ -6366,7 +6448,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 }, code => {
                     w.busy = false;
                     if (!w.stopped) onFail(code);
-                });
+                }, w.first ? () => !w.stopped : null);
+                w.first = false;
             };
             const onVisible = () => { if (!document.hidden && !w.timer) tick(); };
             document.addEventListener('visibilitychange', onVisible);
@@ -6405,12 +6488,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const tgLoc = telegramLocationManager();   // §1.9: inside Telegram the access is Telegram's, kept for the bot
             if (!tgLoc && !navigator.geolocation) { showToast('GPS недоступний', 'error'); return; }
             // Вже ввімкнено → вимикаємо
+            if (tgLoc && _tgGpsPrompt) return;
             if (_myLocWatchId !== null) { stopMyLocationWatch(); return; }
-            if (telegramLocationRefused(tgLoc)) { openTelegramLocationSettings(tgLoc); return; }
+            if (document.hidden) return;
             // Вмикаємо: одразу підсвічуємо кнопку (зелений активний стан)
             if (btn) btn.classList.add('location-active');
             let firstFix = true;
             const onPos = ({ lat, lng, acc }) => {
+                if (firstFix) clearGpsRefusal();
                 S._lastKnownPos = { lat, lng, at: Date.now(), acc };
                 const ll = [lat, lng];
                 if (!_myLocMarker) {
@@ -6422,8 +6507,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             };
             const onFail = (code) => {
                 // Відмова в дозволі або помилка → повертаємо кнопку у вимкнений стан
-                stopMyLocationWatch();
-                showToast(code === 1 ? 'Доступ до GPS відхилено' : 'Не вдалося отримати GPS', 'error');
+                if (code === 0 || code === 1) rememberGpsRefusal();
+                else stopMyLocationWatch();
+                if (code) showToast(code === 1 ? 'Доступ до GPS відхилено' : 'Не вдалося отримати GPS', 'error');
             };
             if (tgLoc) { _myLocWatchId = startTelegramLocationWatch(tgLoc, onPos, onFail); return; }
             _myLocWatchId = navigator.geolocation.watchPosition(
@@ -6996,7 +7082,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         <button class="btn btn-primary" id="confirm-request-switch-yes">✓ Так, перемкнути</button>
                         <button class="btn btn-ghost" id="confirm-request-switch-no" data-i18n="ui.041">Скасувати</button>
                     </div>
-                `, { pinnedStrip: `<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📤 Очікуємо відповіді: ${escapeHtml(String(currentName))}</span>` });
+                `, { pinnedStrip: `<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📤 ${escapeHtml(waitingForReply(current))}</span>` });
                 document.getElementById('confirm-request-switch-yes').onclick = () => { closeSheet(); resolve(true); };
                 document.getElementById('confirm-request-switch-no').onclick = () => { closeSheet(); resolve(false); };
             });
@@ -7185,7 +7271,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         // Компактна "процес"-картка (DM-2026-06-13-005): той самий вигляд, що й
         // outgoing-картка в "Поїздки" (renderTrips, scope==='outgoing') — аватар
-        // партнера, напрямок, тег «📤 Очікування» і ті самі дії
+        // очікування з іменем адресата, напрямок і ті самі дії
         // («🛑 Скасувати запит» / «🚪 Вийти з події»). Показуємо її замість статичного
         // «Запит надіслано», щоб одразу було видно: вибір зроблено, хендшейк іде.
         function renderMapOutgoingProcessCard(safeDirId, opts = {}) {
@@ -7202,8 +7288,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return `
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
                     ${renderAvatarInline(partnerName, partnerPhoto, 40)}
-                    <div style="flex:1;"><div style="font-weight:800;font-size:14px;">${escapeHtml(partnerName)}</div><div style="font-size:11px;color:var(--text-secondary);">${escapeHtml(directionLabel)}</div></div>
-                    <div class="tag tag-blue">${uiText('📤 Очікування')}</div>
+                    <div style="flex:1;min-width:0;overflow-wrap:anywhere;"><div style="font-weight:800;font-size:14px;">📤 ${escapeHtml(waitingForReply(m))}</div><div style="font-size:11px;color:var(--text-secondary);">${escapeHtml(directionLabel)}</div></div>
                 </div>
                 ${queueHint}
                 <div style="display:flex;gap:10px;">
@@ -7233,7 +7318,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             }
             openMapResultPanel(`
                 ${ctx.safeDirId ? renderMapInviteContextHeader(ctx) : ''}
-                <div class="sheet-title">🎉 Екіпаж готовий!</div>
+                <div class="sheet-title">🎉 ${escapeHtml(tripMatched ? reservationTitle(S.activeTrip) : uiText('Екіпаж зібрано'))}</div>
                 <div class="sheet-sub">${escapeHtml('Водій уже відкрив місця — резервацію створено. Екіпаж можна відкрити прямо на карті.')}</div>
                 <div class="sheet-actions" data-map-command-count="3">
                     <button class="btn btn-primary" onclick="closeMapResultPanel(); openMapTripCrewSheet()" data-i18n="ui.090">Екіпаж</button>
@@ -7352,7 +7437,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         // Owner 06.11 (docs/FRONTEND_SCREENS.md кадр 5): the point the person confirmed one step earlier («✓ Місце мого
         // старту») is the point they saw — the same one the server returned for this event — so «Оберіть екіпаж» does not
-        // repeat it on screen and «🤝 Домовитись» does not open one more sheet. Any other point still asks (fallback).
+        // repeat it on screen and «🤝 Попросити місце» does not open one more sheet. Any other point still asks (fallback).
         function confirmedJoinPoints(dirId) {
             const pts = (S.joinPoints || {})[parseInt(dirId, 10) || 0];
             if (!pts || !pts.points_fp || !pts.pickup || S.pickupKind !== 'passenger_wait' || !S.pickupCoords) return null;
@@ -8799,7 +8884,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     : `<span style="color:var(--text-muted);">${uiText('місць немає')}</span>`;
                 const distHtml = Number.isFinite(c._dist) ? ` · ${uiFmt('{distance} від вас', { distance: _fmtDistKm(c._dist) })}` : '';
                 const btn = freeSeats > 0
-                    ? `<button class="btn btn-primary" style="padding:8px 12px;font-size:12px;min-height:36px;width:auto;" onclick="requestJoin(${orgId}, ${safeDirId}, { source: 'map', keepMapContext: true })">${uiText('🤝 Домовитись')}</button>`
+                    ? `<button class="btn btn-primary" style="padding:8px 12px;font-size:12px;min-height:36px;width:auto;" onclick="requestJoin(${orgId}, ${safeDirId}, { source: 'map', keepMapContext: true })">${uiText('🤝 Попросити місце')}</button>`
                     : '';
                 return `<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:rgba(255,255,255,0.03);">
                     ${renderAvatarInline(name, c.driver_photo_url || c.organizer_photo_url || '', 38)}
@@ -9065,7 +9150,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         <div style="font-size:12px;font-weight:850;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.name || uiText('Водій'))}</div>
                         <div style="font-size:11px;color:#86efac;">${uiCount('freeSeats', freeSeats)}</div>
                     </div>
-                    <button class="btn btn-primary" style="width:auto;min-height:32px;padding:7px 10px;font-size:12px;border-radius:9px;" onclick="requestJoin(${orgId}, ${safeDirId}, { source: 'auto_search', keepMapContext: true })">${uiText('🤝 Домовитись')}</button>
+                    <button class="btn btn-primary" style="width:auto;min-height:32px;padding:7px 10px;font-size:12px;border-radius:9px;" onclick="requestJoin(${orgId}, ${safeDirId}, { source: 'auto_search', keepMapContext: true })">${uiText('🤝 Попросити місце')}</button>
                 </div>`;
             }).join('');
             return `<div data-auto-search-open-crews="true" style="margin:8px 0 10px;">
@@ -9187,7 +9272,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 </div>
                 ${ctx.safeDirId ? renderMapInviteContextHeader(ctx) : ''}
                 ${renderMapOutgoingProcessCard(safeDirId)}
-            `, { kind: 'outgoing', dirId: safeDirId }, mapResultStrip(uiText('📤 Очікуємо відповіді партнера')));
+            `, { kind: 'outgoing', dirId: safeDirId }, mapResultStrip('📤 ' + escapeHtml(waitingForReply(currentOutgoingForDirection(safeDirId)))));
         }
 
         // Згортання map-result банера (міні <-> мікро), як у #map-trip-dock.
@@ -9314,7 +9399,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const safeDirId = parseInt(dirId, 10) || 0;
             const compact = !!options.compact;
             const allowJoin = !!options.allowJoin;
-            const joinLabel = options.joinLabel || uiText('🤝 Домовитись');
+            const joinLabel = options.joinLabel || uiText('🤝 Попросити місце');
             const drivers = (Array.isArray(organizers) ? organizers : [])
                 .filter(o => normalizeRole(o?.role || 'driver') === 'driver')
                 .slice()
@@ -9778,10 +9863,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         function mapScopeToggleHtml() {
-            // the map scope button («📍 Підписка» / «🌐 Загальна»), only in a subscription context (not during a trip)
+            // the map scope button («📍 Ви в події» / «🌐 Загальна»), only in a subscription context (not during a trip)
             if (!renderMapModeStrip(true)) return '';
             const isSub = S.mapScope !== 'all';
-            return `<button class="map-scope-btn ${isSub ? 'scope-sub' : ''}" data-map-scope-toggle="true" onclick="toggleMapScope()" type="button">${isSub ? uiText('📍 Підписка') : uiText('🌐 Загальна')}</button>`;
+            return `<button class="map-scope-btn ${isSub ? 'scope-sub' : ''}" data-map-scope-toggle="true" onclick="toggleMapScope()" type="button">${isSub ? uiText('📍 Ви в події') : uiText('🌐 Загальна')}</button>`;
         }
 
         function toggleMapScope() {
@@ -10278,7 +10363,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (scopeBtn) {
                 if (hasSub) {
                     scopeBtn.style.display = '';
-                    scopeBtn.textContent = scope === 'sub' ? uiText('📍 Підписка') : uiText('🌐 Загальна');
+                    scopeBtn.textContent = scope === 'sub' ? uiText('📍 Ви в події') : uiText('🌐 Загальна');
                     scopeBtn.classList.toggle('scope-sub', scope === 'sub');
                 } else {
                     scopeBtn.style.display = 'none';
@@ -11092,7 +11177,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const mapText = S.lastMapSyncAt ? `${openCrews} ${openCrews === 1 ? 'водій' : 'водіїв'} на карті` : 'карта синхронізується';
             const primaryLine = isDriver
                 ? (S.myCrew ? 'Екіпаж відкрито. Попутники можуть постукати до вас.' : 'Відкрийте місця, щоб попутники побачили ваш екіпаж.')
-                : (openCrews > 0 ? 'Є відкриті екіпажі до цієї події.' : 'Поки немає відкритих водіїв, але ваша підписка активна.');
+                : (openCrews > 0 ? 'Є відкриті екіпажі до цієї події.' : uiText('Ви в події. Водіїв із вільними місцями поки немає.'));
             const pollSec = Math.round(POLL_INTERVAL_MS / 1000);
             const stopButton = dirId
                 ? `<button class="btn btn-ghost" style="margin-top:8px;width:100%;" onclick="confirmLeaveDirection(${dirId})">${uiText('🚪 Вийти з події')}</button>`
@@ -11103,7 +11188,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         <div style="font-size:12px;font-weight:800;color:var(--accent);letter-spacing:0;">🔎 Автоматичний пошук активний</div>
                         <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(formatRadarSyncAge(S.lastHydrateAt || S.lastMapSyncAt))}</div>
                     </div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:6px;">✅ Підписка активна · ${title}</div>
+                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:6px;">✅ ${uiText('Ви в події')} · ${title}</div>
                     <div style="font-size:12px;color:var(--text-secondary);line-height:1.45;">${escapeHtml(primaryLine)}</div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
                         <div style="padding:9px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border);">
@@ -11293,7 +11378,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!rows.length) return `<div class="event-people-note">${uiText('Поки ніхто не шукає місце.')}</div>`;
             // Спершу ті, хто ще шукає місце.
             const rank = s => (['searching', 'subscribed', 'waiting_response'].includes(s) ? 0 : 1);
-            // Власник 2026-11-02: обидві ролі бачать ту саму пару дій — «Домовитись» і «Чат» (D81/D83: ті самі захищені
+            // Власник 2026-12-13: водій бачить «Домовитись», попутник — «Попросити місце», обидва — «Чат» (D81/D83: ті самі захищені
             // дії, що в картці попутника на карті). Запрошувати можна лише вільного: хто чекає відповіді чи вже в
             // екіпажі — зайнятий (WD-45). Багато людей — по чотири; решта лишається в документі за «Показати ще».
             const viewerIsDriver = _isDriverRole(S.userRole);
@@ -11335,7 +11420,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         // Смужка кроку (власник 2026-11-02): де людина зараз — тим самим словником, що й фаза поїздки вгорі
-        // (Резервація → Збір → Подорож триває, activeTripSubBarPhase). Дія — «Домовитись», фаза — «Резервація»; поки
+        // (Резервація → Збір → Подорож триває, activeTripSubBarPhase). Дія залежить від ролі, фаза — «Резервація»; поки
         // відповіді немає — «Чекаємо відповіді» (pending ≠ згода, DM-2026-09-27-001). Крок — лише з власного статусу в
         // /home/feed/members (DM-2026-07-25-001); «Подорож триває» — тільки після явного старту (DM-2026-07-12-005).
         // Ще не прочитаний чи невідомий стан і завершена поїздка не вигадують пошук (Астра D667 R3).
@@ -11417,7 +11502,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 + eventPeopleChipHtml('passengers', uiText('👤 Попутники'), ctx.passengers, uiFmt('{n} без місця', { n: ctx.withoutSeat }), ctx.filter === 'passengers')
                 + '</div>';
             const driversHtml = ctx.orgs.length
-                ? eventDriverRosterHtml(ctx.orgs, ctx.dirId, { allowJoin: ctx.isSub && !_isDriverRole(S.userRole), joinLabel: uiText('🤝 Домовитись') })
+                ? eventDriverRosterHtml(ctx.orgs, ctx.dirId, { allowJoin: ctx.isSub && !_isDriverRole(S.userRole), joinLabel: uiText('🤝 Попросити місце') })
                 : `<div class="event-people-note">${uiText('Поки немає водіїв. Можна поїхати водієм.')}</div>`;
             const passengersHtml = eventPassengerRowsHtml(ctx);
             let body;
@@ -12430,7 +12515,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     if (keepSheetOpen) {
                         if (!options?.suppressSubscribedSheet) {
                             openMapSubscribedSheet(dirId, { sheetMaxHeight: '65vh', auto: !manualOnly });
-                            showToast('Підписка активна на карті', 'success');
+                            showToast(uiText('Ви в події'), 'success');
                         }
                         return true;
                     }
@@ -12663,7 +12748,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!reqId || !shouldShareLiveLocation(trip)) return '';
             if (hasLiveLocationConsent() || isLiveLocationDeclined(reqId)) return '';
             return `<div data-live-location-inline-consent="true" style="margin-top:12px;padding:10px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.22);">
-                <div style="font-size:12px;font-weight:900;color:var(--blue);" data-i18n="ui.1008">Live GPS екіпажу вимкнено</div>
+                <div style="font-size:12px;font-weight:900;color:var(--blue);" data-i18n="ui.1008">Ділитися місцеперебуванням</div>
                 <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;" data-i18n="ui.1009">Можна ділитися геопозицією під час збору і поїздки — так легше знайти одне одного біля точки збору. Це не обовʼязково і не перекриває керування екіпажем.</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                     <button class="btn btn-secondary" style="padding:8px 10px;font-size:12px;" onclick="enableLiveLocationForTrip()" data-i18n="ui.1010">Увімкнути</button>
@@ -13866,7 +13951,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const nextPassenger = nextPickupPassenger(t);
             const safeReqId = parseInt(t.request_id || t.id || 0, 10) || 0;
             const safePartnerId = parseInt(isDriver ? (t.client_id || 0) : (t.driver_id || 0), 10) || 0;
-            const title = isStarted ? 'У дорозі до події' : (isPickup ? uiText('Збір екіпажу') : uiText('Екіпаж домовився'));
+            const title = isStarted ? 'У дорозі до події' : (isPickup ? uiText('Збір екіпажу') : reservationTitle(t));
             const status = isStarted
                 ? (nextPassenger ? 'Частина екіпажу вже їде; ще є попутники, яких треба забрати.' : 'Усі в авто. Карта лишається як просторовий контекст поїздки.')
                 : (isDriver
@@ -14051,7 +14136,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                             ${isStarted && isDriver ? `<div style="display:flex;gap:10px;"><button class="btn btn-secondary" style="flex:1;" onclick="openChat(${t.request_id || t.id || 0}, ${t.client_id || 0})">${uiText('💬 Чат')}</button><button class="btn btn-secondary" style="flex:1;" onclick="openTripMap()" data-i18n="ui.925">🗺️ Карта</button></div>${buildDriverFinishPanel(t)}` : ''}
                             ${isStarted && !isDriver ? `<div style="display:flex;gap:10px;"><button class="btn btn-secondary" style="flex:1;" onclick="openChat(${t.request_id || t.id || 0}, ${t.driver_id || 0})">${uiText('💬 Чат')}</button><button class="btn btn-success" style="flex:1;" onclick="confirmOwnFinish('trip')">${partnerFinished && !viewerFinished ? uiText('✅ Підтвердити завершення') : uiText('🏁 Підтвердити завершення')}</button></div>` : ''}
                             ${showTripLevelCancelActions ? `<div style="display:flex;gap:10px;"><button class="btn btn-primary" style="flex:1;" onclick="confirmCancelTrip(0, ${cancelSeqFor(currentRequestId())})" data-i18n="ui.921">✅ Згоден скасувати</button><button class="btn btn-secondary" style="flex:1;" onclick="rejectCancelTrip(0, ${cancelSeqFor(currentRequestId())})">${uiText('❌ Відмовити')}</button></div>` : ''}
-                            ${!isStarted && !cancelPending && !cancelRequested ? `<button class="btn btn-danger" onclick="cancelTrip()" data-i18n="ui.923">❌ Попросити скасування</button>` : ''}
+                            ${!isStarted && !cancelPending && !cancelRequested ? `<button class="btn btn-danger" onclick="cancelTrip()" >${isDriver ? uiText('❌ Попросити скасування') : uiText('🚪 Хочу вийти з авто')}</button>` : ''}
                         </div>
                     </div>
                     ${buildTripHumanSummary(t)}`;
@@ -14136,7 +14221,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                                         <span class="event-icon-badge">✅</span>
                                         <span class="event-meta-info">
                                             <span class="event-goal-name">${escapeHtml(title)}</span>
-                                            <span class="event-stats">${uiHtml('Ви підписані на подію · {creator} · {people}', { creator: creatorDisplay, people: peopleLabel })}</span>
+                                            <span class="event-stats">${uiHtml('Ви в події · {creator} · {people}', { creator: creatorDisplay, people: peopleLabel })}</span>
                                         </span>
                                     </span>
                                     <span class="event-arrow" id="event-arrow-icon">${S.eventAccordionExpanded ? '▲' : '▼'}</span>
@@ -14256,7 +14341,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     ${eventAccordionHtml}
                     <div class="card animate-in" style="margin-top:10px;text-align:center;">
                         <div class="status-header">
-                            ${uiHtml('🟢 Підписка активна · {mode}', { mode: searchModeLabel })}
+                            ${uiHtml('🟢 Ви в події · {mode}', { mode: searchModeLabel })}
                         </div>
                         ${capacityPanelHtml}
                         ${contextHintHtml}
@@ -14877,7 +14962,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const tripMatched = !!(S.activeTrip && String(S.activeTrip.direction_id || '') === String(dirId));
             if (tripMatched) {
                 closeMapResultPanel();
-                showToast('🎉 Екіпаж готовий! Відкрийте екіпаж на карті', 'success');
+                showToast(S.activeTrip.viewer_role === 'passenger' ? '🎉 ' + reservationTitle(S.activeTrip) : '🎉 Екіпаж готовий! Відкрийте екіпаж на карті', 'success');
                 return;
             }
 
@@ -14992,10 +15077,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return 'reservation';
         }
 
-        function mapTripDockTitle(phase) {
+        function mapTripDockTitle(phase, trip) {
             if (phase === 'driving') return { icon: '🛣', title: uiText('Екіпаж у поїздці') };
             if (phase === 'pickup') return { icon: '🚗', title: uiText('Збір екіпажу') };
-            return { icon: '🤝', title: uiText('Екіпаж домовився') };
+            return { icon: '🤝', title: reservationTitle(trip) };
         }
 
         function closeMapTripDock() {
@@ -15180,7 +15265,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         function buildMapTripDockStrip(t, phase) {
             let head = tripPartnerFinished(t) && !tripViewerFinished(t)
                 ? { icon: '🏁', title: uiText('Фініш · чекає вашого підтвердження') }
-                : (tripViewerFinished(t) && !tripPartnerFinished(t) ? { icon: '⏳', title: uiText('Очікуємо підтвердження') } : mapTripDockTitle(phase));
+                : (tripViewerFinished(t) && !tripPartnerFinished(t) ? { icon: '⏳', title: uiText('Очікуємо підтвердження') } : mapTripDockTitle(phase, t));
             if (phase === 'pickup' && t?.viewer_role === 'passenger' && !t.cancel_requested_by
                 && !tripViewerFinished(t) && !tripPartnerFinished(t) && !ownPresenceClaim(t)) {
                 const self = currentPassengerMemberForTrip(t);
@@ -15276,7 +15361,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 ? `<button class="btn btn-secondary" onclick="closeSheet();openChat(${safeReqId}, ${safePartnerId})">${uiText('💬 Чат')}</button>
                    <button class="btn btn-ghost" onclick="closeSheet()">${uiText('Карта')}</button>`
                 : `<button class="btn btn-secondary" onclick="closeSheet();openChat(${safeReqId}, ${safePartnerId})">${uiText('💬 Чат')}</button>
-                   ${!isStarted ? `<button class="btn btn-ghost" onclick="closeSheet();cancelTrip()" data-i18n="ui.127">🚪 Попросити вихід</button>` : ''}
+                   ${!isStarted ? `<button class="btn btn-ghost" onclick="closeSheet();cancelTrip()" data-i18n="ui.127">🚪 Хочу вийти з авто</button>` : ''}
                    <button class="btn btn-ghost" onclick="closeSheet()">${uiText('Карта')}</button>`;
             // DM-2026-11-05-001 (variant B): the tree in every phase, also on the road with somebody still to pick up —
             // that pickup's «в авто» is in the dock; the cards with actions live in «Поїздки»
@@ -15332,7 +15417,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         function buildMapTripDockBody(t, phase) {
-            let head = mapTripDockTitle(phase);
+            let head = mapTripDockTitle(phase, t);
             const isDriver = t.viewer_role === 'driver';
             const crewNo = activeTripCrewNumber(t);
             const dir = t.direction_title || uiText('Поїздка');
@@ -15476,7 +15561,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     // (cancelTrip() → «Ви вийдете з екіпажу. Водій та інші лишаться»).
                     // Вихід з ПОДІЇ — окремий шлях (unsubscribeDir/stopSearch), живе в
                     // «Поїздки»/map-filter. Уточнюємо напис, wiring не чіпаємо (gap#6).
-                    const leaveBtn = `<button class="btn btn-ghost" onclick="cancelTrip()">${isDriver ? uiText('🚪 Попросити скасування') : uiText('🚪 Попросити вихід')}</button>`;
+                    const leaveBtn = `<button class="btn btn-ghost" onclick="cancelTrip()">${isDriver ? uiText('🚪 Попросити скасування') : uiText('🚪 Хочу вийти з авто')}</button>`;
                     const claimedNow = isDriver ? claimedPickupPassengers(t) : [];
                     const ownClaim = !isDriver ? ownPresenceClaim(t) : null;
                     if (phase === 'pickup') {
@@ -15674,7 +15759,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (sameTrip && !prevTrip.is_started && nextTrip.is_started && nextTrip.viewer_role !== 'driver' && !S.tripStartNotifiedIds.has(reqId)) {
                 S.tripStartNotifiedIds.add(reqId);
                 notifyCriticalEvent('trip_started', reqId);
-                showToast(uiText('🚀 Водій почав поїздку. Скасування закрито'), 'success');
+                showToast(uiText('🚗 Ви в дорозі'), 'success');
             }
             if (sameTrip && !tripPartnerFinished(prevTrip) && tripPartnerFinished(nextTrip) && !tripViewerFinished(nextTrip) && !S.partnerFinishNotifiedIds.has(reqId)) {
                 S.partnerFinishNotifiedIds.add(reqId);
@@ -15990,7 +16075,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const hasPoint = dest.lat != null && dest.lng != null;
             openSheet(`
                 <div data-start-nav-offer="true">
-                    <div class="sheet-title">${uiText('🚀 Ви в дорозі')}</div>
+                    <div class="sheet-title">${uiText('🚗 Ви в дорозі')}</div>
                     <div class="sheet-sub">${escapeHtml(t.direction_title || uiText('Подія'))}</div>
                     <div class="sheet-actions">
                         <button class="btn btn-primary" data-start-nav-go="true" onclick="closeSheet(); openGoogleNavigationFromMap()">${hasPoint ? uiText('🧭 Навігація до події') : uiText('🔎 Адреса події в Google')}</button>
@@ -17784,19 +17869,24 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (gpsBtn) gpsBtn.onclick = () => {
                 const tgLoc = telegramLocationManager();   // §1.9: inside Telegram the access is Telegram's, kept for the bot
                 if (!tgLoc && !navigator.geolocation) { showToast('GPS недоступний', 'error'); return; }
-                if (telegramLocationRefused(tgLoc)) { openTelegramLocationSettings(tgLoc); return; }
-                const session = _mapPicker.session;
+                const session = _mapPicker.session, uid = S.userId;
+                const current = () => session === _mapPicker.session && !_mapPicker.confirming && uid === S.userId;
                 const onPos = ({ lat, lng }) => {
-                    if (session !== _mapPicker.session || _mapPicker.confirming) return;
+                    if (!current()) return;
+                    clearGpsRefusal();
                     S._lastKnownPos = { lat, lng, at: Date.now() };
                     _mapPicker.map.flyTo([lat, lng], 15);
                     _markPickerChoice();
                 };
-                const onFail = () => { if (session === _mapPicker.session) showToast('Не вдалося отримати GPS', 'error'); };
-                if (tgLoc) { telegramLocateOnce(tgLoc, onPos, onFail); return; }
+                const onFail = code => {
+                    if (!current()) return;
+                    if (code === 0 || code === 1) rememberGpsRefusal();
+                    if (code) showToast(code === 1 ? 'Доступ до GPS відхилено' : 'Не вдалося отримати GPS', 'error');
+                };
+                if (tgLoc) { telegramLocateOnce(tgLoc, onPos, onFail, current); return; }
                 navigator.geolocation.getCurrentPosition(
                     (p) => onPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
-                    onFail,
+                    err => onFail(err?.code || 2),
                     { enableHighAccuracy: true, timeout: 8000 }
                 );
             };
@@ -18450,6 +18540,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         function hasLiveLocationConsent() {
+            if (gpsDeclined()) return false;
             try { return localStorage.getItem(liveLocationConsentKey()) === '1'; } catch (_) { return false; }
         }
 
@@ -18472,25 +18563,46 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 showToast('GPS недоступний у цьому браузері', 'warning');
                 return;
             }
-            if (telegramLocationRefused(tgLoc)) { openTelegramLocationSettings(tgLoc); return; }
-            try { localStorage.setItem(liveLocationConsentKey(), '1'); } catch (_) { }
-            _locationConsentDeclinedForReqId = null;
-            try { localStorage.removeItem(_declineKey(reqId)); } catch (_) { }
-            if (S.currentScreen === 'trips') renderTrips();
-            startLocationTracking();
-            showToast('Live GPS увімкнено — так легше знайти одне одного біля точки збору', 'success');
+            if (document.hidden || (tgLoc && _tgGpsPrompt)) return;
+            const uid = S.userId, generation = ++_liveGpsGeneration;
+            const current = () => generation === _liveGpsGeneration && uid === S.userId && reqId === currentRequestId();
+            const onPos = pos => {
+                if (!current() || document.hidden) return;
+                clearGpsRefusal();
+                _locationConsentDeclinedForReqId = null;
+                try {
+                    localStorage.removeItem(_declineKey(reqId));
+                    localStorage.setItem(liveLocationConsentKey(), '1');
+                } catch (_) { return; }
+                if (!hasLiveLocationConsent()) return;
+                startLocationTracking(pos);
+                if (S.currentScreen === 'trips') renderTrips();
+                showToast(uiText('Ви ділитеся місцеперебуванням з екіпажем'), 'success');
+            };
+            const onFail = code => {
+                if (!current()) return;
+                if (code === 0 || code === 1) rememberGpsRefusal();
+                if (code) showToast(code === 1 ? 'Доступ до GPS відхилено' : 'Не вдалося отримати GPS', 'error');
+            };
+            if (tgLoc) { telegramLocateOnce(tgLoc, onPos, onFail, current); return; }
+            navigator.geolocation.getCurrentPosition(
+                p => onPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
+                err => onFail(err?.code || 2), { enableHighAccuracy: true, timeout: 8000 });
         }
 
         function declineLiveLocationForTrip() {
             const reqId = currentRequestId();
             if (!reqId) return;
+            stopLocationTracking(false);
+            try { localStorage.removeItem(liveLocationConsentKey()); } catch (_) { }
             _locationConsentDeclinedForReqId = reqId;
             setLiveLocationDeclined(reqId);
             if (S.currentScreen === 'trips') renderTrips();
-            showToast('Live GPS вимкнено для цієї поїздки', '');
+            showToast(uiText('Ви більше не ділитеся місцеперебуванням у цій поїздці'), '');
         }
 
-        function startLocationTracking() {
+        let _liveGpsGeneration = 0;
+        function startLocationTracking(firstFix = null) {
             if (_locationTrackInterval) return;
             if (!telegramLocationManager() && !navigator.geolocation) return;
             const reqId = currentRequestId();
@@ -18501,11 +18613,12 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 return;
             }
             // Send immediately, then every 10 seconds
-            _sendMyLocation();
             _locationTrackInterval = setInterval(_sendMyLocation, 10000);
+            _sendMyLocation(firstFix);
         }
 
         function stopLocationTracking(clearConsent = false) {
+            _liveGpsGeneration++;
             if (_locationTrackInterval) {
                 clearInterval(_locationTrackInterval);
                 _locationTrackInterval = null;
@@ -18516,10 +18629,16 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             }
         }
 
-        function _sendMyLocation() {
+        function _sendMyLocation(firstFix = null) {
             const tgLoc = telegramLocationManager();   // §1.9: inside Telegram the access is Telegram's, kept for the bot
             if ((!tgLoc && !navigator.geolocation) || !S.apiBase || !S.userId) return;
+            const reqId = currentRequestId(), uid = S.userId, generation = _liveGpsGeneration;
+            const current = () => generation === _liveGpsGeneration && uid === S.userId && reqId === currentRequestId()
+                && hasLiveLocationConsent() && !document.hidden;
+            if (!current()) return;
+            if (telegramLocationRefused(tgLoc)) { rememberGpsRefusal(); return; }
             const post = (lat, lng) => {
+                if (!current()) return;
                 api('/api/v3/user/location', {
                     method: 'POST',
                     body: JSON.stringify({ user_id: S.userId, lat, lng })
@@ -18528,21 +18647,25 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // Якщо кнопка "моя локація" увімкнена, watchPosition уже дав свіжу позицію —
             // використовуємо її, щоб не викликати getCurrentPosition (і не перепитувати GPS).
             const cached = S._lastKnownPos;
-            if (cached && (Date.now() - cached.at) < 15000) {
+            if (!firstFix && cached && (Date.now() - cached.at) < 15000) {
                 post(cached.lat, cached.lng);
                 return;
             }
             const failed = (isPermissionDenied) => {
-                stopLocationTracking(isPermissionDenied);
                 if (isPermissionDenied) {
+                    rememberGpsRefusal();
                     showToast("Доступ до GPS відхилено. Телеметрію вимкнено.", "warning");
                 } else {
+                    stopLocationTracking(false);
                     showToast("GPS вимкнено або недоступний. Телеметрію призупинено.", "warning");
                 }
             };
+            if (firstFix) { post(firstFix.lat, firstFix.lng); return; }
             if (tgLoc) {
-                if (document.hidden) return;   // dark screen: the next tick after it comes back sends, with no new question
-                telegramLocateOnce(tgLoc, ({ lat, lng }) => post(lat, lng), code => failed(code === 1));
+                if (document.hidden) return;   // dark screen: no GPS on resume without a current grant
+                telegramLocateOnce(tgLoc, ({ lat, lng }) => post(lat, lng), code => {
+                    if (current()) failed(code === 1);
+                });
                 return;
             }
             navigator.geolocation.getCurrentPosition(
