@@ -2390,6 +2390,36 @@
             padding-bottom: 20px;
         }
 
+        .news-lens {
+            flex: 1;
+            min-width: 0;
+            min-height: 44px;
+            padding: 8px 4px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-card);
+            color: var(--text);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+        .news-lens[aria-pressed="true"] { background: var(--accent); color: #081018; }
+        #news-lens-people, #news-sync-error { margin: 12px 16px; font-size: 13px; color: var(--text-muted); }
+        .news-person {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 13px 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        .news-person strong { color: var(--text); overflow-wrap: anywhere; }
+        .news-person span { text-align: right; }
+        .news-unread { font-size: 11px; color: var(--accent); font-weight: 700; }
+        #toggle-notifications { border: 0; flex-shrink: 0; }
+        #toggle-notifications:disabled { opacity: .55; cursor: wait; }
+
         .news-banners {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3752,8 +3782,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     <button class="news-scope-btn" id="news-scope-btn" onclick="toggleNewsScope()" type="button" style="display:none;"></button>
                 </div>
                 <div class="news-banners" id="news-banners"></div>
-                <div id="news-filter-tiles" style="display:none;gap:6px;margin:0 0 10px 0;"></div>
+                <div id="news-filter-tiles" style="display:none;gap:6px;margin:0 16px 10px;"></div>
+                <div id="news-sync-error" role="status" hidden></div>
                 <div class="news-feed" id="news-feed"></div>
+                <div id="news-lens-people" aria-live="polite" hidden></div>
             </div>
 
             <!-- TRIPS -->
@@ -3815,9 +3847,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     </div>
                     <div class="settings-row">
                         <div class="settings-icon">🔔</div>
-                        <div class="settings-label" data-i18n="ui.035">Сповіщення</div>
-                        <div class="toggle on" id="toggle-notifications" onclick="this.classList.toggle('on')">
-                        </div>
+                        <div class="settings-label" id="news-notifications-title" data-i18n="news.alerts">Сповіщення новин у додатку</div>
+                        <button class="toggle" type="button" role="switch" id="toggle-notifications" aria-checked="false" disabled
+                            aria-labelledby="news-notifications-title" onclick="toggleNewsNotifications()"></button>
                     </div>
                     <div class="settings-row" onclick="toggleAppSound()">
                         <div class="settings-icon">🔊</div>
@@ -3871,7 +3903,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     <path d="M10 19a2 2 0 0 0 4 0" />
                 </svg>
                 <span data-i18n="ui.004">Новини</span>
-                <div class="nav-badge" id="nav-news-badge" style="display:none;">0</div>
+                <div class="nav-badge" id="nav-news-badge" aria-live="polite" aria-atomic="true" style="display:none;">0</div>
             </div>
         </nav>
     </div>
@@ -5006,7 +5038,13 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     updateRolePill();
                     renderSubBar();
                     if (S.currentScreen === 'trips') renderTrips();
-                    if (S.currentScreen === 'news') renderNewsScreen();
+                    const newsChanged = S._newsContextKey !== newsContext().key;
+                    if (newsChanged || _pendingRefreshMap) updateNewsBadge();
+                    if (newsChanged || _pendingRefreshMap || (!document.hidden &&
+                            Date.now() - (S._newsFetchedAt || 0) >= MAP_PEOPLE_REFRESH_MS)) {
+                        if (S.currentScreen === 'news' && (newsChanged || _pendingRefreshMap)) renderNewsScreen();
+                        renderNews(true);
+                    }
                     maybeOpenMatchSheet();
                     if (S.chatRequestId) loadChatMessages();
                     else await refreshChatUnread().catch(() => { });
@@ -6051,7 +6089,13 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (name === 'profile') updateRolePill();
             if (name === 'explore') refreshMap();
             if (name === 'board') renderBoard();
-            if (name === 'news') renderNewsScreen();
+            if (name === 'news') {
+                renderNewsScreen();
+                if (Date.now() - (S._newsFetchedAt || 0) >= POLL_INTERVAL_MS) renderNews(true);
+            } else {
+                S._newsPending = {};
+                S._newsRoster = null;
+            }
             if (name === 'trips') { renderTrips(); setTimeout(() => maybeOpenMatchSheet(), 0); }
             verifyMapTripDockState();
             updateBottomNavForBoardDepth();
@@ -7590,12 +7634,123 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return `${NEWS_LAST_SEEN}:${uid}`;
         }
 
+        // News v2 follows the current participation, independently of manual map filters.
+        function newsContext() {
+            const context = activeMapContextForMap();
+            const dirId = Number(context?.dirId || 0);
+            const trip = context?.kind === 'trip' ? S.activeTrip : null;
+            const crew = !!(trip && (trip.request_id || trip.id || trip.crew_id));
+            const role = crew ? 'crew' : defaultNewsEventFilterForRole();
+            const key = [S.userId, dirId, role].join(':');
+            if (key !== S._newsContextKey) {
+                S._newsContextKey = key;
+                S.newsScope = dirId ? 'sub' : 'all';
+                S.newsEventFilter = 'all';
+                S.newsLens = role === 'all' ? 'event' : role;
+                S._newsOpenUpdates = {};
+                S._newsOpenPeople = {};
+                S._newsPending = {};
+                S._newsRoster = null;
+            }
+            return { key, dirId, crew, focused: !!dirId && S.newsScope === 'sub' };
+        }
+
+        function visibleNewsCards(cards, view, activeFilter) {
+            if (view.focused) return cards.filter(c => Number(c.direction_id) === view.dirId);
+            const category = activeFilter || 'all';
+            return category === 'all' ? cards :
+                cards.filter(c => String(c.category || '').toLowerCase() === category);
+        }
+
+        function newsSeen() {
+            const key = newsLastSeenKey();
+            if (S._newsSeenKey !== key) {
+                S._newsSeenKey = key;
+                S._newsSeen = {};
+            }
+            try {
+                const stored = JSON.parse(localStorage.getItem(key) || '{}');
+                for (const [id, ts] of Object.entries(stored || {})) {
+                    if (/^[1-9][0-9]*$/.test(id) && Number.isFinite(ts)) {
+                        S._newsSeen[id] = Math.max(ts, S._newsSeen[id] || 0);
+                    }
+                }
+            } catch (_) { /* Keep confirmed reads for this session if storage is unavailable. */ }
+            return S._newsSeen;
+        }
+
+        function syncNewsToggle() {
+            const toggle = document.getElementById('toggle-notifications');
+            if (!toggle) return;
+            const known = typeof S.newsAlerts === 'boolean' && S._newsActor === String(S.userId);
+            toggle.disabled = !known || !!S.newsSaving;
+            toggle.classList.toggle('on', known && S.newsAlerts);
+            toggle.setAttribute('aria-checked', String(known && S.newsAlerts));
+            toggle.setAttribute('aria-busy', String(!!S.newsSaving));
+        }
+
+        async function toggleNewsNotifications() {
+            if (S.newsSaving || typeof S.newsAlerts !== 'boolean' || S._newsActor !== String(S.userId)) return;
+            const actor = S.userId, enabled = !S.newsAlerts;
+            const operation = { actor };
+            S.newsSaving = operation;
+            S._newsSettingVersion = operation;
+            syncNewsToggle();
+            try {
+                const result = await api('/api/v3/user/news-notifications', {
+                    method: 'POST', silent: true, body: JSON.stringify({user_id: Number(actor), enabled})
+                });
+                if (S.userId !== actor || S.newsSaving !== operation) return;
+                if (result?.status === 'ok' && result.enabled === enabled) S.newsAlerts = enabled;
+                else showToast(uiText('Не вдалося зберегти налаштування'), 'error');
+            } finally {
+                if (S.newsSaving === operation) {
+                    S.newsSaving = null;
+                    S._newsSettingVersion = {};
+                }
+                syncNewsToggle();
+            }
+        }
+
+        function acceptNewsSnapshot(data, savingAtStart) {
+            const view = newsContext();
+            if (!S.newsSaving && savingAtStart === S._newsSettingVersion &&
+                    typeof data.notifications_enabled === 'boolean') {
+                S.newsAlerts = data.notifications_enabled;
+            }
+            syncNewsToggle();
+            const seen = newsSeen();
+            let changed = false;
+            const previous = new Map((S.news || []).map(c => [String(c.direction_id), c]));
+            const incoming = new Map(data.events.map(c => [String(c.direction_id), c]));
+            for (const card of data.events) {
+                const id = String(card.direction_id);
+                const prev = previous.get(id);
+                if (Number(card.updated_at) > Math.max(Number(prev?.updated_at || 0), seen[id] || 0)
+                        && (!view.dirId || Number(id) === view.dirId)) changed = true;
+            }
+            // Never replay cached private content after a change of access or version.
+            for (const prev of (S.news || [])) {
+                const id = String(prev.direction_id);
+                const next = incoming.get(id);
+                if (!next || next.viewer_access !== prev.viewer_access || next.updated_at !== prev.updated_at) {
+                    delete S._newsOpenUpdates[id];
+                    delete S._newsOpenPeople[id];
+                    delete S._newsPending[id];
+                }
+            }
+            if (changed && S._newsLoaded && S.newsAlerts === true && !document.hidden && !isAppInBackground && !S.newsSaving) {
+                showToast(uiText('Є оновлення в новинах'), '');
+            }
+            S._newsLoaded = true;
+            S._newsRoster = null;
+        }
+
         function renderNewsBadgeFromEvents(events) {
             const badge = document.getElementById('nav-news-badge');
             if (!badge) return;
-            let seen = {};
-            try { seen = JSON.parse(localStorage.getItem(newsLastSeenKey()) || '{}') || {}; } catch (_) { seen = {}; }
-            const unread = (Array.isArray(events) ? events : []).filter(card => {
+            const seen = newsSeen();
+            const unread = visibleNewsCards(Array.isArray(events) ? events : [], newsContext(), S.newsEventFilter).filter(card => {
                 const key = String(card?.direction_id || '');
                 return key && Number(card?.updated_at || 0) > Number(seen[key] || 0);
             }).length;
@@ -7616,6 +7771,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const target = document.getElementById(`news-v2-updates-${id}`);
                 if (target && html) { target.innerHTML = html; target.style.display = ''; }
             }
+            if (newsContext().focused) return;
             for (const [id, html] of Object.entries(S._newsOpenPeople || {})) {
                 const target = document.getElementById(`news-v2-people-${id}`);
                 if (target && html) { target.innerHTML = html; target.style.display = ''; }
@@ -7661,7 +7817,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         async function toggleNewsEventCard(directionId) {
             const safeId = Number(directionId);
             if (!Number.isFinite(safeId) || safeId <= 0) return;
-            if (S._newsOpenUpdates[String(safeId)]) { collapseNewsEventCard(safeId); return; }
+            if (S._newsOpenUpdates[String(safeId)] || S._newsPending?.[safeId]) { collapseNewsEventCard(safeId); return; }
+            if (S.currentScreen !== 'news' || document.hidden) return;
             const card = (Array.isArray(S.news) ? S.news : []).find(item => Number(item?.direction_id) === safeId);
             const action = document.getElementById(`news-v2-action-${safeId}`);
             if (action) action.style.display = 'block';
@@ -7669,7 +7826,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (collapseBtn) collapseBtn.style.display = 'block';
             const main = document.querySelector(`[data-news-direction="${safeId}"] .news-card-toggle`);
             if (main) main.setAttribute('aria-expanded', 'true');
-            await expandNewsEventCard(safeId);
+            if (!await expandNewsEventCard(safeId) || newsContext().focused) return;
             // Внутрішній простір пропонуємо лише тому, хто його реально має:
             // сторонньому не показуємо «тапни й дізнайся, що не можна».
             const access = String(card?.viewer_access || 'public');
@@ -7680,6 +7837,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         function collapseNewsEventCard(directionId) {
             const safeId = Number(directionId);
+            if (S._newsPending) delete S._newsPending[safeId];
             collapseNewsPanel('updates', safeId);
             collapseNewsPanel('people', safeId);
             const action = document.getElementById(`news-v2-action-${safeId}`);
@@ -7704,29 +7862,48 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!card) return;
             // Повторний тап згортає — «Розгорнути» читається як перемикач.
             if (S._newsOpenUpdates[String(safeId)]) { collapseNewsPanel('updates', safeId); return; }
-            const seenAt = Number(card.updated_at || Date.now());
-            try {
-                const storeKey = newsLastSeenKey();
-                const seen = JSON.parse(localStorage.getItem(storeKey) || '{}') || {};
-                localStorage.removeItem(storeKey);
-                seen[String(safeId)] = seenAt;
-                localStorage.setItem(storeKey, JSON.stringify(seen));
-            } catch (_) { /* private browsing may deny localStorage; UI still expands */ }
-            renderNewsBadgeFromEvents(S.news);
+            const seenAt = Number(card.updated_at || 0);
+            const view = newsContext();
+            const pending = { view: view.key, actor: S.userId };
+            S._newsPending[safeId] = pending;
+            const canDisplay = () => S._newsPending[safeId] === pending && S.userId === pending.actor &&
+                S.currentScreen === 'news' && !document.hidden && newsContext().key === pending.view;
+            function acknowledge() {
+                const seen = newsSeen();
+                seen[safeId] = Math.max(seen[safeId] || 0, seenAt);
+                try {
+                    const storeKey = newsLastSeenKey();
+                    if (!S.userId) { localStorage.removeItem(storeKey); return; }
+                    localStorage.setItem(storeKey, JSON.stringify(seen));
+                } catch (_) { /* Session memory still works in private browsing. */ }
+                renderNewsBadgeFromEvents(S.news);
+                const marker = document.querySelector(`[data-news-direction="${safeId}"] .news-unread`);
+                if (marker) marker.hidden = true;
+            }
             const target = document.getElementById(`news-v2-updates-${safeId}`);
-            if (!target) return;
+            if (!target) { delete S._newsPending[safeId]; return; }
             target.innerHTML = '<div class="news-feed-meta">Завантажуємо оновлення…</div>';
             target.style.display = '';
             try {
                 const data = await api(`/api/v3/home/feed/updates?direction_id=${safeId}&user_id=${encodeURIComponent(S.userId)}`);
-                const updates = Array.isArray(data?.updates) ? data.updates : [];
+                if (!canDisplay() || !target.isConnected) return false;
+                if (!Array.isArray(data?.updates) || Number(data.direction_id) !== safeId) throw new Error('updates');
+                const updates = data.updates;
                 target.innerHTML = updates.length
                     ? updates.map(update => `<div class="news-feed-meta" style="margin-top:5px;">${escapeHtml(update.text || 'Оновлення події')} • ${formatNewsTime(update.ts)}</div>`).join('')
                     : '<div class="news-feed-meta">Значущих оновлень поки немає.</div>';
                 S._newsOpenUpdates[String(safeId)] = target.innerHTML;
+                acknowledge();
+                return true;
             } catch (_) {
-                target.innerHTML = '<div class="news-feed-meta">Не вдалося завантажити оновлення.</div>';
-                S._newsOpenUpdates[String(safeId)] = target.innerHTML;
+                if (canDisplay() && target.isConnected) {
+                    collapseNewsEventCard(safeId);
+                    target.style.display = '';
+                    target.textContent = uiText('Не вдалося завантажити. Натисніть ще раз.');
+                }
+                return false;
+            } finally {
+                if (S._newsPending[safeId] === pending) delete S._newsPending[safeId];
             }
         }
 
@@ -7751,7 +7928,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             target.style.display = '';
             target.innerHTML = '<div class="news-feed-meta">Завантажуємо стан учасників…</div>';
             const data = await api(`/api/v3/home/feed/members?direction_id=${safeId}&user_id=${encodeURIComponent(S.userId)}`, { silent: true });
-            const cards = Array.isArray(data?.cards) ? data.cards : null;
+            if (!target.isConnected || target.style.display === 'none' || !S._newsOpenUpdates[safeId] ||
+                S.currentScreen !== 'news' || newsContext().focused) return;
+            const cards = data?.scope !== 'preview' && Number(data?.direction_id) === safeId &&
+                Array.isArray(data?.cards) ? data.cards : null;
             if (!cards) {
                 target.innerHTML = '<div class="news-feed-meta">Стан учасників доступний після приєднання до події.</div>';
                 S._newsOpenPeople[String(safeId)] = target.innerHTML;
@@ -9413,7 +9593,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         function updateNewsBadge() {
-            if (Array.isArray(S.news) && S.news.some(item => item && item.aggregates && item.direction_id != null)) {
+            if (S._newsLoaded || (Array.isArray(S.news) && S.news.some(item => item && item.aggregates && item.direction_id != null))) {
                 renderNewsBadgeFromEvents(S.news);
                 return;
             }
@@ -9877,19 +10057,93 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return many;
         }
 
+        function selectNewsLens(lens) {
+            S.newsLens = lens;
+            S._newsRoster = null;
+            renderNewsScreen();
+        }
+
+        function renderNewsLenses(view, card) {
+            const scope = document.getElementById('news-scope-btn');
+            scope.style.display = view.dirId ? '' : 'none';
+            scope.classList.toggle('scope-sub', view.focused);
+            scope.textContent = view.focused ? uiText('Усі новини') : uiText('Моя подія');
+            const host = document.getElementById('news-filter-tiles');
+            const people = document.getElementById('news-lens-people');
+            if (!view.focused) {
+                S._newsRoster = null;
+                people.replaceChildren();
+                people.hidden = true;
+                return;
+            }
+            const choices = view.crew
+                ? [['event', 'Подія'], ['crew', 'Мій екіпаж'], ['participants', 'Учасники']]
+                : [['event', 'Подія'], ['drivers', 'Водії'], ['passengers', 'Попутники']];
+            host.style.display = 'flex';
+            host.innerHTML = choices.map(([key, title]) =>
+                `<button type="button" class="news-lens" data-news-lens="${key}" aria-pressed="${S.newsLens === key}"
+                    onclick="selectNewsLens('${key}')">${escapeHtml(uiText(title))}</button>`).join('');
+            people.hidden = S.newsLens === 'event';
+            people.replaceChildren();
+            if (people.hidden) return;
+            if (S.currentScreen !== 'news') { S._newsRoster = null; return; }
+            if (card && !['participant','organizer'].includes(card.viewer_access)) {
+                S._newsRoster = null;
+                people.textContent = uiText('Немає доступу до списку учасників');
+                return;
+            }
+            if (S.newsLens === 'crew') {
+                const members = (Array.isArray(S.activeTrip?.members) ? S.activeTrip.members : [])
+                    .filter(m => m && !isPendingCrewMember(m));
+                renderNewsPeople(people, members, true);
+                return;
+            }
+            const key = view.key + ':' + S.newsLens;
+            if (S._newsRoster?.key !== key) {
+                const request = { key };
+                S._newsRoster = request;
+                api(`/api/v3/home/feed/members?user_id=${encodeURIComponent(S.userId)}&direction_id=${view.dirId}&lens=${S.newsLens}`,
+                    { silent: true }).then(data => {
+                    if (S._newsRoster !== request || newsContext().key !== view.key) return;
+                    request.cards = data?.scope !== 'preview' && Number(data?.direction_id) === view.dirId &&
+                        Array.isArray(data.cards) ? data.cards : null;
+                    renderNewsPeople(people, request.cards);
+                });
+            }
+            renderNewsPeople(people, S._newsRoster.cards);
+        }
+
+        function renderNewsPeople(host, rows, crew = false) {
+            if (rows === undefined) { host.textContent = uiText('Завантажуємо…'); return; }
+            if (!rows) {
+                host.innerHTML = `<button class="news-lens" onclick="selectNewsLens(S.newsLens)">${escapeHtml(uiText('Оновити список'))}</button>`;
+                return;
+            }
+            const list = rows.map(row => {
+                const self = String(row.user_id) === String(S.userId);
+                const name = String(row.name || row.user_name || uiText('Учасник')) + (self ? ' · ' + uiText('Ви') : '');
+                let status = crew ? (row.role === 'driver' ? 'Водій' : 'Попутник') : NEWS_PERSON_STATUS_LABELS[row.status];
+                if (!crew && row.status === 'subscribed' && S.newsLens !== 'participants') {
+                    status = S.newsLens === 'drivers' ? 'Водій' : 'Попутник';
+                }
+                return `<div class="news-person"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(uiText(status || 'Учасник'))}</span></div>`;
+            }).join('');
+            host.innerHTML = list || escapeHtml(uiText('Список поки порожній'));
+        }
+
         function renderNewsEventCards(events) {
             const banners = document.getElementById('news-banners');
             const feed = document.getElementById('news-feed');
             if (!feed) return;
             if (banners) { banners.style.display = 'none'; banners.innerHTML = ''; }
             const allCards = Array.isArray(events) ? events : [];
-            renderNewsFilterTiles(allCards);
-            const activeFilter = S.newsEventFilter || 'all';
-            const cards = activeFilter === 'all'
-                ? allCards
-                : allCards.filter(card => String(card?.category || '').toLowerCase() === activeFilter);
+            const view = newsContext();
+            renderNewsLenses(view, allCards.find(c => Number(c.direction_id) === view.dirId));
+            if (!view.focused) renderNewsFilterTiles(allCards);
+            const seen = newsSeen();
+            const cards = visibleNewsCards(allCards, view, S.newsEventFilter);
             if (!cards.length) {
-                feed.innerHTML = allCards.length
+                feed.innerHTML = !view.focused && allCards.length
                     ? `<div class="empty"><div class="empty-icon">🔍</div><div class="empty-title">${uiText('У цій рубриці порожньо')}</div><div class="empty-sub">${uiText('Натисніть на вибраний фільтр ще раз, щоб побачити решту подій')}</div></div>`
                     : `<div class="empty"><div class="empty-icon">🗞️</div><div class="empty-title">${uiText('Поки тихо')}</div><div class="empty-sub">${uiText("Нові значущі оновлення з'являться тут")}</div></div>`;
                 return;
@@ -9928,6 +10182,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         onclick="toggleNewsEventCard(${id})"
                         style="display:block;width:100%;text-align:left;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;">
                         <span class="news-card-row"><span class="cat-ico news-cat-ico cat-ico-${newsCat}" aria-hidden="true">${itemIcon(card, newsCat, false)}</span><span class="news-card-text">
+                        <span class="news-unread" ${Number(card.updated_at) > (seen[id] || 0) ? '' : 'hidden'}>${escapeHtml(uiText('Непрочитано'))}</span>
                         <span style="display:block;font-size:14px;font-weight:800;line-height:1.45;padding-right:30px;">${escapeHtml(card?.title || uiFmt('Подія #{n}', { n: id }))}</span>
                         ${whereWhen ? `<span class="news-feed-meta news-card-where" style="display:block;"><span class="news-card-pin" aria-hidden="true">📍</span>${escapeHtml(whereWhen)}</span>` : ''}
                         <span class="news-feed-meta" style="display:block;">${escapeHtml(newsCategoryLabel(card?.category))} • ${escapeHtml(stats)}${done > 0 ? ` • ${uiCount('completedTrips', done, `${done} ${pluralUk(done, 'завершена поїздка', 'завершені поїздки', 'завершених поїздок')}`)}` : ''}</span>
@@ -9970,8 +10225,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const feed = document.getElementById('news-feed');
             if (!banners || !feed) return;
             const v2Events = Array.isArray(S.news) && S.news.some(item => item && item.aggregates && item.direction_id != null);
-            if (v2Events) {
+            if (v2Events || S._newsLoaded) {
                 renderNewsEventCards(S.news);
+                renderNewsBadgeFromEvents(S.news);
                 return;
             }
             const allItems = Array.isArray(S.news) ? S.news.filter(isDiscoveryNewsItem) : [];
@@ -10075,13 +10331,47 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // Legacy traceability anchor: the old route shape was
             // /api/v3/home/feed?limit=60; News v2 keeps the same limit while
             // adding the authenticated actor query before it.
-            api('/api/v3/home/feed?user_id=' + encodeURIComponent(S.userId) + '&limit=60&lang=' + encodeURIComponent(S.lang || 'uk')).then(data => {
+            const actor = String(S.userId);
+            if (S._newsActor !== actor) {
+                S._newsActor = actor;
+                S._newsFetchedAt = 0;
+                S._newsLoaded = false;
+                S.news = [];
+                S.newsSaving = null;
+                S.newsAlerts = null;
+                if (typeof syncNewsToggle === 'function') {
+                    syncNewsToggle();
+                    newsContext();
+                    updateNewsBadge();
+                    if (S.currentScreen === 'news') renderNewsScreen();
+                }
+            }
+            // Passive polls share the existing sync cadence and never trigger a map rebuild.
+            const query = S._newsQuery = { passive: arguments[0] === true };
+            const settingVersion = S._newsSettingVersion;
+            const focus = typeof activeMapContextForMap === 'function' ? activeMapContextForMap()?.dirId : 0;
+            const path = '/api/v3/home/feed?user_id=' + encodeURIComponent(S.userId) + '&limit=60&lang=' +
+                encodeURIComponent(S.lang || 'uk') + '&personal=1' + (focus ? '&focus_id=' + Number(focus) : '');
+            return api(path, {silent:true}).then(data => {
+                if (S._newsQuery !== query || actor !== String(S.userId)) return;
+                const sync = typeof document !== 'undefined' && document.getElementById('news-sync-error');
+                if (!Array.isArray(data?.events) && !Array.isArray(data?.news)) {
+                    if (sync) {
+                        sync.hidden = false;
+                        sync.textContent = uiText('Новини не оновлено. Перевірте з’єднання.');
+                    }
+                    return;
+                }
+                if (sync) sync.hidden = true;
+                if (Array.isArray(data.events)) acceptNewsSnapshot(data, settingVersion);
                 S.news = Array.isArray(data?.events)
                     ? data.events
                     : (data?.news || []).filter(isDiscoveryNewsItem);
-                renderNewsStrip(); renderNewsScreen();
-                updateNewsBadge();
-                if (S.currentScreen === 'explore') refreshMap();
+                S._newsFetchedAt = Date.now();
+                if (!query.passive) renderNewsStrip();
+                if (S.currentScreen === 'news') renderNewsScreen();
+                else updateNewsBadge();
+                if (!query.passive && S.currentScreen === 'explore') refreshMap();
             });
         }
 
