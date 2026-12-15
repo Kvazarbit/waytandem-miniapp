@@ -4174,6 +4174,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         const pendingOps = new Set();
         const POLL_INTERVAL_MS = 8000;
         let pollInFlight = false;
+        let hydrateReadSequence = 0;
+        let acceptedHydrateRead = 0;
         let pollTimer = null;
         let searchTimer = null;
         let isAppInBackground = false;
@@ -4912,8 +4914,12 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!S.apiBase || !S.userId) { renderNews(); renderBoard(); renderTrips(); renderSubBar(); return; }
             showSkeleton();
             S.roleServerRead = null;   // P238 (v0.4): unknown while the read is in flight or failed
+            const viewerId = S.userId;
+            const readId = ++hydrateReadSequence;
             const data = await api(`/api/v3/hydrate?user_id=${S.userId}&include_outgoing=1`);
-            if (!data) { hideSkeleton(); return; }
+            // A slower request must never replace a newer snapshot of the same view.
+            if (!data || readId < acceptedHydrateRead || viewerId !== S.userId) { hideSkeleton(); return; }
+            acceptedHydrateRead = readId;
             if (data.profile) {
                 if (Object.prototype.hasOwnProperty.call(data.profile, 'role')) {
                     S.userRole = normalizeRole(data.profile.role);
@@ -4952,6 +4958,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (S.userId && S.userPhoto) {
                 localStorage.setItem('wt_photo_' + S.userId, S.userPhoto);
             }
+            if (readId !== acceptedHydrateRead || viewerId !== S.userId) { hideSkeleton(); return; }
             const previousTrip = S.activeTrip ? { ...S.activeTrip } : null;
             S.lastHydrateAt = Date.now();
             S.activeTrip = resolveActiveTripPayload(data);
@@ -4969,6 +4976,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             S.proposedMatch = (S.activeTrip || S.pendingMatches.length) ? null : (data.proposed_match || null);
             if (!S.proposedMatch) closeMapResultPanelIfNoProposedMatch();
             const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`);
+            if (readId !== acceptedHydrateRead || viewerId !== S.userId) { hideSkeleton(); return; }
             const subscriptionsUpdated = applySubscriptionsPayload(subs);
             // An ended trip cannot revive its old search while refresh is unavailable.
             if (previousTrip && !S.activeTrip && !subscriptionsUpdated) S.subscriptionSearchHeld = true;
@@ -4987,6 +4995,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // на користувача) спрацьовувала ще до відкриття форми створення.
             try {
                 const myData = await api(`/api/v3/board/my?user_id=${S.userId}&lang=${S.lang}`);
+                if (readId !== acceptedHydrateRead || viewerId !== S.userId) { hideSkeleton(); return; }
                 const myDirs = myData?.directions || myData?.my_directions || [];
                 S.myDirections = Array.isArray(myDirs) ? myDirs : [];
             } catch (_) { /* не блокуємо hydrate, якщо запит не вдався */ }
@@ -5021,8 +5030,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 if (!S.apiBase || !S.userId || pollInFlight || S.authExpired) return;
                 pollInFlight = true;
                 try {
+                    const viewerId = S.userId;
+                    const readId = ++hydrateReadSequence;
                     const data = await api(`/api/v3/hydrate?user_id=${S.userId}&include_outgoing=1`, { silent: true });
-                    if (!data) return;
+                    if (!data || readId < acceptedHydrateRead || viewerId !== S.userId) return;
+                    acceptedHydrateRead = readId;
 
                     const oldPendingRaw = JSON.stringify(S.pendingMatches);
                     const previousTrip = S.activeTrip ? { ...S.activeTrip } : null;
@@ -5057,6 +5069,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     // read on the existing poll cycle; failure never fabricates an exit.
                     if ((previousTrip && !S.activeTrip) || S.subscriptionSearchHeld) {
                         const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`, { silent: true });
+                        if (readId !== acceptedHydrateRead || viewerId !== S.userId) return;
                         const subscriptionsUpdated = applySubscriptionsPayload(subs);
                         if (!subscriptionsUpdated) S.subscriptionSearchHeld = true;
                         S.boardSubSet = new Set(S.subscriptions.map(s => String(s.direction_id)));
@@ -6691,13 +6704,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const canRequest = S.userId && String(S.userId) !== String(c.organizer_id) && S.userRole !== 'driver' && freeSeats > 0;
                 const safeOrganizerId = Number.isFinite(Number(c.organizer_id)) ? Number(c.organizer_id) : 0;
                 const safeDirectionId = Number.isFinite(Number(c.direction_id)) ? Number(c.direction_id) : 0;
+                marker.options.wtCrewDirectionId = safeDirectionId;
                 // Owner 06.11 (docs/FRONTEND_SCREENS.md §1.8): the head no longer repeats the driver's name — the crew row below
                 // shows «Андрій · водій»; only the own car keeps «Ваше авто». The event title is the card's way to the event.
                 const popupName = isMine ? uiText('Ваше авто') : '';
                 const popupDirection = c.direction_title ? `<button type="button" class="map-popup-event" data-map-popup-event="${safeDirectionId}" onclick="openDirectionFromMap(${safeDirectionId})">${escapeHtml(c.direction_title)}<span aria-hidden="true"> ›</span></button>` : '';
                 const crewRosterHtml = renderMapCrewRoster(c);
                 const requestBtn = canRequest
-                    ? `<button onclick="requestJoin(${safeOrganizerId}, ${safeDirectionId}, { source: 'map', keepMapContext: true })" style="flex:1;padding:8px;border-radius:10px;background:rgba(163,230,53,0.15);color:#a3e635;border:1px solid rgba(163,230,53,0.3);font-weight:700;font-size:12px;cursor:pointer;">${uiText('✓ Запроситись')}</button>`
+                    ? `<button onclick="requestJoin(${safeOrganizerId}, ${safeDirectionId}, { source: 'map', keepMapContext: true })" style="flex:1;padding:8px;border-radius:10px;background:rgba(163,230,53,0.15);color:#a3e635;border:1px solid rgba(163,230,53,0.3);font-weight:700;font-size:12px;cursor:pointer;">${uiText('🤝 Попросити місце')}</button>`
                     : '';
                 // Owner 06.11 (§1.8): the driver's chat is the 💬 in the driver's row of crewRosterHtml, not a wide button here.
                 // Owner 06.11 (docs/FRONTEND_SCREENS.md §1.7): on the own car «→ Подія» repeated the «📍 Подія» tile above the map;
@@ -7269,7 +7283,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 ? `${escapeHtml(partnerName)} хоче приєднатися до вашого екіпажу.`
                 : `${escapeHtml(partnerName)} запрошує вас у поїздку.`;
             const acceptText = isDriver ? '✅ Взяти в екіпаж' : '✅ Прийняти запрошення';
-            const declineText = isDriver ? '❌ Пропустити' : '❌ Цей варіант не підходить';
+            const declineText = isDriver ? uiText('✕ Відхилити') : '❌ Цей варіант не підходить';
             const awaitingDriver = !isDriver && match?.points_next === 'driver_confirm';   // D355
 
             openSheet(`
@@ -7502,6 +7516,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         function refreshJoinPointsSummaries(dirId) {
             const safeDirId = parseInt(dirId, 10) || 0;
             document.querySelectorAll(`[data-join-points="${safeDirId}"]`).forEach(el => { el.outerHTML = joinPointsSummaryHtml(safeDirId); });
+            const submit = document.querySelector(`[data-join-points-submit="${safeDirId}"]`);
+            if (submit) submit.textContent = joinPointsActionLabel((S.joinPoints || {})[safeDirId]);
         }
 
         async function reloadJoinPoints(dirId) { await fetchJoinPoints(dirId); refreshJoinPointsSummaries(dirId); }
@@ -7572,6 +7588,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (el) el.textContent = S.home ? uiText('Вказано') : uiText('Не вказано');
         }
 
+        function joinPointsActionLabel(points) {
+            return uiText(points?.pickup ? 'Надіслати запит' : 'Вибрати на карті');
+        }
+
         async function openJoinPointsConfirmSheet(orgId, dirId, opts = {}) {
             const safeDirId = parseInt(dirId, 10) || 0;
             await fetchJoinPoints(safeDirId);
@@ -7582,7 +7602,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 <div class="sheet-sub">${current ? uiText('Ви вже в подорожі. Водій побачить, де вас забрати, і орієнтир — вашу точку старту.') : uiText('Точка старту: тут водій вас забере. Змінити можна зараз.')}</div>
                 ${joinPointsSummaryHtml(safeDirId)}
                 <div class="sheet-actions">
-                    <button class="btn btn-primary" data-opts="${optsJson}" onclick="requestJoin(${parseInt(orgId, 10) || 0}, ${safeDirId}, JSON.parse(this.dataset.opts))">${uiText('Надіслати запит')}</button>
+                    <button class="btn btn-primary" data-opts="${optsJson}" data-join-points-submit="${safeDirId}"
+                        onclick="visibleJoinPoints(${safeDirId})?.pickup ? requestJoin(${parseInt(orgId, 10) || 0}, ${safeDirId}, JSON.parse(this.dataset.opts)) : changeJoinPickup(${safeDirId})">${escapeHtml(joinPointsActionLabel((S.joinPoints || {})[safeDirId]))}</button>
                     <button class="btn btn-ghost" onclick="closeSheet()" data-i18n="ui.041">Скасувати</button>
                 </div>`, { maxHeight: '65vh' });
         }
@@ -7652,7 +7673,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!confirmed) return;
             // D200 Q3: the request confirms exactly the points the person SEES; nothing old is persisted silently here.
             const shownPoints = visibleJoinPoints(dirId) || confirmedJoinPoints(dirId);
-            if (!shownPoints) { await openJoinPointsConfirmSheet(orgId, dirId, opts); return false; }
+            if (!shownPoints?.pickup || !shownPoints.points_fp) { await openJoinPointsConfirmSheet(orgId, dirId, opts); return false; }
             const fromMap = opts?.source === 'map' || !!opts?.keepMapContext || (!!opts?.closeSheetOnSuccess && S.currentScreen === 'explore');
             if (!beginOp('request_join')) return;
             try {
@@ -11330,6 +11351,36 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         // 2026-09-24): ближчі за 38 px (поріг offsetMapCoordIfNear) ставимо по колу
         // навколо спільного центру; при наближенні, коли місця розходяться самі,
         // зсув зникає. Справжня точка — у marker.options.wtTrueLatLng.
+        // Spread the artwork in screen pixels. Leaflet keeps each car at its real LatLng.
+        function spreadDriverPinsAroundEvent(eventMarker) {
+            if (S.mapEventFilter !== 'drivers' || !eventMarker) return;
+            const cars = S.mapMarkers.filter(m => m.options.wtCrewDirectionId === eventMarker.options.wtDirId);
+            const center = S.map.latLngToLayerPoint(eventMarker.getLatLng());
+            const overlaps = cars.map(marker => ({ marker, point: S.map.latLngToLayerPoint(marker.getLatLng()) }))
+                .filter(({ point }) => point.distanceTo(center) < 34);
+            const offsets = new Map();
+            for (let first = 0, ring = 1; first < overlaps.length; ring++) {
+                const radius = 48 * ring;
+                const count = Math.min(7 * ring, overlaps.length - first);
+                for (let i = 0; i < count; i++) {
+                    const { marker, point } = overlaps[first + i];
+                    const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
+                    offsets.set(marker, [
+                        Math.round(center.x + radius * Math.cos(angle) - point.x),
+                        Math.round(center.y + radius * Math.sin(angle) - point.y)
+                    ]);
+                }
+                first += count;
+            }
+            cars.forEach(marker => {
+                const [dx, dy] = offsets.get(marker) || [0, 0];
+                const icon = marker.options.icon.options;
+                const [ax, ay] = icon.iconAnchor;
+                if (ax === 17 - dx && ay === 17 - dy) return;
+                marker.setIcon(L.divIcon({ ...icon, iconAnchor: [17 - dx, 17 - dy], popupAnchor: [dx, dy - 25] }));
+            });
+        }
+
         function spreadOverlappingEventPins() {
             if (!S.map || !window.L) return;
             if (!S.map._wtEventSpreadBound) {
@@ -11373,6 +11424,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         markers[i].setLatLng(S.map.layerPointToLatLng(L.point(cx + r * Math.cos(angle), cy + r * Math.sin(angle))));
                     });
             });
+            spreadDriverPinsAroundEvent(markers.find(m => m.options.wtDirId === Number(mapFocusedDirectionId())));
         }
 
         function clearBoardSearch() {
@@ -14643,14 +14695,24 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (nav) nav.style.display = 'none';
         }
 
-        // D377/P322: a successful canonical hydrate may replace this incoming proposal with the agreed pair.
-        // Disappearance of a handshake alone is not a withdrawal; never clear another person's/event's read card.
-        function readIncomingRequestBecameTrip(partnerId, dirId) {
-            const t = S.activeTrip;
-            if (!t || _isDriverRole(S.userRole) || !['active', 'pickup', 'driving'].includes(t.status)) return false;
-            const ids = [S.userId, partnerId, dirId, t.client_id, t.driver_id, t.direction_id].map(Number);
-            return ids.every(n => Number.isSafeInteger(n) && n > 0)
-                && ids[0] === ids[3] && ids[1] === ids[4] && ids[2] === ids[5];
+        // The current reservation can stand on its own. It does not identify which case created it.
+        function readIncomingPartnerHasAgreement(partnerId, dirId) {
+            const trip = S.activeTrip;
+            const userId = Number(S.userId);
+            if (!trip || ![userId, partnerId, dirId].every(id => Number.isSafeInteger(id) && id > 0)
+                || Number(trip.direction_id) !== dirId) return false;
+            if (pendingMatchesForDirection(dirId).some(m => Number(m.partner_id || m.sender_id || m.target_id) === partnerId)) return false;
+
+            const agreedStatuses = ['active', 'pickup', 'driving'];
+            const driverId = Number(trip.driver_id);
+            const clientId = Number(trip.client_id);
+            if (!_isDriverRole(S.userRole)) {
+                return userId === clientId && partnerId === driverId && agreedStatuses.includes(trip.status);
+            }
+            if (driverId !== userId) return false;
+            if (clientId === partnerId && agreedStatuses.includes(trip.status)) return true;
+            return crewPassengerMembers(trip).some(m =>
+                Number(m.user_id) === partnerId && agreedStatuses.includes(m.request_status));
         }
 
         function verifyHandshakePanelState() {
@@ -14756,7 +14818,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const readingStill = readingPartner && incoming.some(x => (parseInt(x.partner_id || x.sender_id, 10) || 0) === readingPartner
                 && (!readingDir || (parseInt(x.direction_id, 10) || 0) === readingDir)
                 && (!panel.dataset.shownCase || String(x.case_id ?? '') === panel.dataset.shownCase));   // D298: the read card is ONE case
-            if (readingPartner && !readingStill && !focused && readIncomingRequestBecameTrip(readingPartner, readingDir)) {
+            if (readingPartner && !readingStill && !focused && readIncomingPartnerHasAgreement(readingPartner, readingDir)) {
                 closeHandshakeActionPanel();   // the reservation dock is rendered from this same hydrate; no lifecycle write
                 return;
             }
@@ -14766,7 +14828,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 document.body.style.paddingBottom = '175px';
                 panel.innerHTML = `
                     <div data-request-withdrawn="${readingPartner}" style="font-weight:800;font-size:14px;margin-bottom:10px;color:var(--accent);">${uiHtml('🟡 Запит {name} більше не актуальний', { name: panel.dataset.shownName || '' })}</div>
-                    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">${uiText('Попутник відкликав запит.')} ${others ? uiFmt('Ще {waiting} — відкрийте їх явно.', { waiting: uiCount('requestsWaiting', others) }) : uiText('Інших запитів немає.')}</div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">${others ? uiFmt('Ще {waiting} — відкрийте їх явно.', { waiting: uiCount('requestsWaiting', others) }) : uiText('Інших запитів немає.')}</div>
                     <div style="display:flex;gap:10px;margin-bottom:8px;">
                         <button class="btn btn-secondary" style="flex:1;height:40px;font-size:13px;" onclick="dismissWithdrawnRequestCard()">${uiText('Зрозуміло')}</button>
                         ${others ? `<button class="btn btn-primary" style="flex:1;height:40px;font-size:13px;" onclick="openMapRequestsFromHandshakePanel()">${uiText('Інші запити')}</button>` : ''}
@@ -14797,7 +14859,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const isDriver = _isDriverRole(S.userRole);
                 const title = isDriver ? uiText('📩 Проситься у ваш екіпаж') : uiText('📩 Вас запросили в екіпаж');   // owner 07.11: what happened to me
                 const acceptText = isDriver ? uiText('✓ Взяти в екіпаж') : uiText('✓ Прийняти');
-                const declineText = isDriver ? uiText('✕ Пропустити') : uiText('✕ Відхилити');
+                const declineText = uiText('✕ Відхилити');
                 // 2zi (Ф1) → owner 07.11: the driver sees WHERE the passenger waits as a pin on the map (shown and focused once below)
                 // and by 📍 in the banner — no text line and no km (owner: a number is noise).
                 const others = (S.pendingMatches || []).filter(x => x && x !== m).length;
@@ -16071,6 +16133,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 return false;
             }
 
+            if (!explicit && ratingContext.postponed) {
+                renderSubBar();
+                return false;
+            }
             if (!explicit && S.completedRatingSheetShownIds.has(reqId)) return false;
             if (explicit && isSheetOpen()) closeSheet();
             S.completedRatingSheetShownIds.add(reqId);
@@ -16890,7 +16956,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         function postponeRatingSheet(source = 'later') {
             const context = S._ratingContext;
-            if (context) queueRatingContext(context, lastKnownTripForRating);
+            if (context && queueRatingContext(context, lastKnownTripForRating) && (source === 'later' || source === 'dismiss')) {
+                const queued = S._ratingQueue.find(item => String(item.request_id) === String(context.request_id)
+                    && String(item.partner_id) === String(context.partner_id));
+                if (queued) queued.postponed = true;
+            }
             S._ratingStars = null;
             S._ratingContext = null;
             persistCriticalState();
@@ -16921,7 +16991,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (Array.isArray(S._ratingQueue) && S._ratingQueue.length) {
                 persistCriticalState();
                 renderSubBar();
-                setTimeout(() => openRatingSheet(S._ratingQueue[0]), 400);
+                const nextRating = S._ratingQueue.find(item => !item.postponed);
+                if (nextRating) setTimeout(() => {
+                    if (S._ratingQueue?.includes(nextRating) && !nextRating.postponed) openRatingSheet(nextRating);
+                }, 400);
                 return;
             }
             S._ratingQueue = null;
@@ -17916,7 +17989,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     if (!current()) return;
                     clearGpsRefusal();
                     S._lastKnownPos = { lat, lng, at: Date.now() };
-                    _mapPicker.map.flyTo([lat, lng], 15);
+                    _mapPicker.map.setView([lat, lng], 15, { animate: false });
                     _markPickerChoice();
                 };
                 const onFail = code => {
@@ -17985,7 +18058,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     el.onclick = () => {
                         if (!isCurrent()) return;
                         const lat = parseFloat(el.dataset.lat), lng = parseFloat(el.dataset.lng);
-                        if (Number.isFinite(lat) && Number.isFinite(lng)) { _mapPicker.map.flyTo([lat, lng], 14); _markPickerChoice(); }
+                        if (Number.isFinite(lat) && Number.isFinite(lng)) { _mapPicker.map.setView([lat, lng], 14, { animate: false }); _markPickerChoice(); }
                         box.innerHTML = '';
                         const s = document.getElementById('map-picker-search');
                         if (s) s.blur();
