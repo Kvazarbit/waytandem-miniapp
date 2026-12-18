@@ -1418,9 +1418,28 @@
             filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
         }
         /* «Гармошка» «Візьму участь»: кроки розгортаються в тій самій шторці (власник 2026-09-26). */
+        #sub-bar > :is(.sub-bar-crew, .sub-bar-chip):first-child:has(+ .map-scope-btn:last-child) {
+            display: block; flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        @media (max-width: 375px) {
+            #sub-bar:has(> .map-scope-btn) { padding-inline: 8px; gap: 5px; }
+            #sub-bar > :is(.sub-bar-crew, .sub-bar-chip, .map-scope-btn) { padding-inline: 6px; }
+            [data-nearby-crews-sheet-dir-id] .nearby-car { flex-wrap: wrap; }
+            [data-nearby-crews-sheet-dir-id] .nearby-car > button { flex-basis: 100%; }
+            #map-result-panel .result-strip[data-search-mode] { padding-inline: 9px; gap: 4px; font-size: 12px; }
+        }
+        .nearby-car { overflow-wrap: anywhere; }
+        .join-context {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+            color: var(--text-secondary); font-size: 13px; font-weight: 600;
+        }
+        .join-context .join-event { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .join-context .join-role { margin-left: auto; flex: none; font-size: 12px; }
+        #map-picker-context:empty, .map-picker-top:focus-within #map-picker-context { display: none; }
+        #map-picker-context .join-context {
+            padding: 6px 10px; border-radius: 12px; background: rgba(15,23,42,.92); color: #e2e8f0;
+        }
         .join-inline {
-            border-top: 1px solid var(--border);
-            padding-top: 12px;
             margin-top: 2px;
         }
 
@@ -3989,6 +4008,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         <div class="map-picker-map" id="map-picker-map"></div>
         <div class="map-picker-pin">📍</div>
         <div class="map-picker-top">
+            <div id="map-picker-context"></div>
             <input id="map-picker-search" class="map-picker-search" placeholder="🔍 Місто або місце (напр. Люблін)" data-i18n-placeholder="ui.055" autocomplete="off">
             <div id="map-picker-results" class="map-picker-results"></div>
         </div>
@@ -4905,7 +4925,16 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (S.subscriptionsRefreshFailed) return false;
             S.subscriptions = payload.subscriptions;
             S.subscriptionSearchHeld = false;
-            if (S._passengerJoinStage === 'awaiting') S._passengerJoinStage = null;   // D171: subscription truth known again
+            const joiningDirectionId = String(S._passengerJoinDirectionId || '');
+            const matchingJoinSubscription = joiningDirectionId && payload.subscriptions.some(s =>
+                String(s?.direction_id ?? s?.id ?? '') === joiningDirectionId);
+            const joinSnapshotIsFresh = Number.isFinite(Number(S._subscriptionApplyReadId))
+                && Number(S._subscriptionApplyReadId) > Number(S._passengerJoinAwaitingAfterReadId || 0);
+            if (S._passengerJoinStage === 'awaiting' && (matchingJoinSubscription || joinSnapshotIsFresh)) {
+                S._passengerJoinStage = null;   // D171: a matching event or a later authoritative snapshot resolves the join
+                S._passengerJoinDirectionId = null;
+                S._passengerJoinAwaitingAfterReadId = 0;
+            }
             return true;
         }
 
@@ -4977,7 +5006,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!S.proposedMatch) closeMapResultPanelIfNoProposedMatch();
             const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`);
             if (readId !== acceptedHydrateRead || viewerId !== S.userId) { hideSkeleton(); return; }
-            const subscriptionsUpdated = applySubscriptionsPayload(subs);
+            const previousSubscriptionApplyReadId = S._subscriptionApplyReadId;
+            S._subscriptionApplyReadId = readId;
+            let subscriptionsUpdated = false;
+            try { subscriptionsUpdated = applySubscriptionsPayload(subs); }
+            finally { S._subscriptionApplyReadId = previousSubscriptionApplyReadId; }
             // An ended trip cannot revive its old search while refresh is unavailable.
             if (previousTrip && !S.activeTrip && !subscriptionsUpdated) S.subscriptionSearchHeld = true;
             // Suppress a just-switched-from/unsubscribed direction while the server
@@ -5070,7 +5103,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     if ((previousTrip && !S.activeTrip) || S.subscriptionSearchHeld) {
                         const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`, { silent: true });
                         if (readId !== acceptedHydrateRead || viewerId !== S.userId) return;
-                        const subscriptionsUpdated = applySubscriptionsPayload(subs);
+                        const previousSubscriptionApplyReadId = S._subscriptionApplyReadId;
+                        S._subscriptionApplyReadId = readId;
+                        let subscriptionsUpdated = false;
+                        try { subscriptionsUpdated = applySubscriptionsPayload(subs); }
+                        finally { S._subscriptionApplyReadId = previousSubscriptionApplyReadId; }
                         if (!subscriptionsUpdated) S.subscriptionSearchHeld = true;
                         S.boardSubSet = new Set(S.subscriptions.map(s => String(s.direction_id)));
                         suppressManualSearchProposedMatch();
@@ -5395,13 +5432,16 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         function myCrewSubBarLabel(crew) {
             const crewNo = activeTripCrewNumber(crew);
             const crewLabel = crewNo && crewNo !== '—' ? uiFmt('Екіпаж #{n}', { n: crewNo }) : uiText('Екіпаж');
+            const eventName = crew.direction_title || directionTitleById(crew.direction_id, '');
+            if (eventName) return `🚗 ${crewNo && crewNo !== '—' ? '#' + crewNo : crewLabel} · ${eventName}`;
             return `🚗 ${crewLabel} · ${uiText('очікуємо попутників')}`;
         }
 
         function myCrewSubBarTitle(crew) {
             const crewNo = activeTripCrewNumber(crew);
             const crewLabel = crewNo && crewNo !== '—' ? uiFmt('Екіпаж #{n}', { n: crewNo }) : uiText('Екіпаж');
-            return `${crewLabel} · ${uiText('відкриті місця')} · ${uiText('очікуємо попутників')}`;
+            const eventName = crew.direction_title || directionTitleById(crew.direction_id, '');
+            return [crewLabel, eventName, uiText('відкриті місця'), uiText('очікуємо попутників')].filter(Boolean).join(' · ');
         }
 
         function directionTitleById(dirId, fallback = uiText('подія')) {
@@ -8809,9 +8849,12 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (guardPassengerRequestWhileInTrip()) return false;
             clearPickupPoint();
             S._passengerJoinStage = 'joining';   // D170: a poll must not take the joining passenger for idle
+            S._passengerJoinDirectionId = safeDirId;
             const picked = await pickPickupLocation(safeDirId, { kind: 'passenger_wait', persistUserLocation: true });
             if (!picked) {
                 S._passengerJoinStage = null;
+                S._passengerJoinDirectionId = null;
+                S._passengerJoinAwaitingAfterReadId = 0;
                 return openMapInviteRoleSheet(safeDirId);
             }
             return openMapInviteMethodSheet(safeDirId);
@@ -8849,6 +8892,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (guardPassengerRequestWhileInTrip()) return false;
             const autoMatch = !!auto;
             S._passengerJoinStage = 'joining';   // D170: a poll must not take the joining passenger for idle
+            S._passengerJoinDirectionId = safeDirId;
             // Owner 06.11: the start point is already set one step earlier (openPassengerStartStep); it is asked here only
             // when this step is reached without one. Either way the sheet closes and the person stays on the map with the
             // pin (06-04 UX-trap: a sheet over the map blocked taps on the cars).
@@ -8860,10 +8904,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const picked = await pickPickupLocation(safeDirId, { kind: 'passenger_wait', persistUserLocation: true, closeSheetAfterConfirm: true });
                 if (!picked) {
                     S._passengerJoinStage = null;
+                    S._passengerJoinDirectionId = null;
+                    S._passengerJoinAwaitingAfterReadId = 0;
                     openMapInviteMethodSheet(safeDirId);
                     return false;
                 }
             }
+            // A valid but briefly empty subscriptions read is not proof that this join was lost.
+            S._passengerJoinDirectionId = safeDirId;
             // suppressSubscribedSheet: map-manual шлях лишає людину НА КАРТІ зі своїм
             // піном (канон 06-04); «підписка активна» шторка тут була б тією ж
             // пасткою, що блокує тапи по екіпажах.
@@ -8882,12 +8930,16 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 successToast: !autoMatch ? '✓ Місце старту вказано' : '',
             });
             } finally {
-                // D171: an accepted subscribe whose read failed keeps the point until a poll re-reads the subscriptions
-                if (subOk && S.subscriptionsRefreshFailed && S._passengerJoinStage) {
+                // D171 follow-up: keep the chosen point until this event appears in server subscription truth.
+                const hasMatchingJoinSubscription = (S.subscriptions || []).some(s =>
+                    String(s?.direction_id ?? s?.id ?? '') === String(safeDirId));
+                if (subOk && !hasMatchingJoinSubscription && S._passengerJoinStage) {
                     S._passengerJoinStage = 'awaiting';
-                    S.subscriptionSearchHeld = true;
+                    S._passengerJoinAwaitingAfterReadId = hydrateReadSequence;
                 } else {
                     S._passengerJoinStage = null;
+                    S._passengerJoinDirectionId = null;
+                    S._passengerJoinAwaitingAfterReadId = 0;
                 }
             }
             // UX-fix #4: «Виберу водія сам» більше не кидає людину на порожню карту —
@@ -8953,7 +9005,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const btn = freeSeats > 0
                     ? `<button class="btn btn-primary" style="padding:8px 12px;font-size:12px;min-height:36px;width:auto;" onclick="requestJoin(${orgId}, ${safeDirId}, { source: 'map', keepMapContext: true })">${uiText('🤝 Попросити місце')}</button>`
                     : '';
-                return `<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:rgba(255,255,255,0.03);">
+                return `<div class="nearby-car" style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:rgba(255,255,255,0.03);">
                     ${renderAvatarInline(name, c.driver_photo_url || c.organizer_photo_url || '', 38)}
                     <div style="flex:1;min-width:0;">
                         <div style="font-weight:800;font-size:13px;">${escapeHtml(name)}</div>
@@ -8966,7 +9018,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 <div data-nearby-crews-sheet-dir-id="${safeDirId}">
                 ${eventStageHtml(safeDirId, 'search').replace('data-event-stage-for=', 'data-nearby-stage-for=')}
                 <div class="sheet-title">${uiText('Оберіть екіпаж')}</div>
-                <div class="sheet-sub">${uiText('Водії цієї події, найближчі до вашої точки старту — зверху.')}</div>
+                ${joinContextHtml(safeDirId, 'client')}
                 <div style="margin:12px 0 4px;max-height:42vh;overflow-y:auto;">${rows}</div>
                 <div class="sheet-actions">
                     <button class="btn btn-secondary" onclick="closeSheet()">${uiText('🗺 Дивитись на карті')}</button>
@@ -9057,7 +9109,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         function backToEventCard(dirId) {
             discardDriverDraft();
-            if (S._passengerJoinStage === 'joining') S._passengerJoinStage = null;   // the passenger left the steps
+            if (S._passengerJoinStage === 'joining') {
+                S._passengerJoinStage = null;   // the passenger left the steps
+                S._passengerJoinDirectionId = null;
+                S._passengerJoinAwaitingAfterReadId = 0;
+            }
             return collapseJoinInline(dirId);
         }
 
@@ -9703,6 +9759,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 return;
             }
             await openStartDirectionInvite(dirId, { source: 'map', fullInvite: true, sheetMaxHeight: '65vh' });
+            const banner = document.querySelector(`#sheet.open [data-event-banner="${dirId}"] .event-banner-heading`);
+            if (banner && !localStorage.getItem('wt_welcome_seen')) {
+                const greeting = document.createElement('div');
+                greeting.dataset.inviteWelcome = '';
+                greeting.style.cssText = 'font-size:12px;color:var(--text-secondary);margin-bottom:3px';
+                greeting.textContent = uiText('Вітаємо у WayTandem!');
+                banner.prepend(greeting);
+            }
         }
 
         function defaultNewsEventFilterForRole() {
@@ -11900,6 +11964,13 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return box && !box.hidden ? box : null;
         }
 
+        function joinContextHtml(dirId, role) {
+            const eventName = mapInviteContext(dirId).title;
+            const driver = _isDriverRole(role);
+            const badge = role ? `<span class="join-role" style="color:${driver ? '#7dd3fc' : '#86efac'}">${escapeHtml(uiText(driver ? '🚗 Водій' : '👤 Попутник'))}</span>` : '';
+            return `<div class="join-context" data-join-context><span class="join-event">${escapeHtml(eventName)}</span>${badge}</div>`;
+        }
+
         function wizardShow(dirId, html, opts) {
             const box = joinInlineBox(dirId);
             if (!box) return openSheet(html, opts);
@@ -11908,6 +11979,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const stageBefore = document.querySelector(`[data-event-stage-for="${sid}"]`);
             if (stageBefore && ctaEl && box.contains(stageBefore)) ctaEl.before(stageBefore);   // keep the strip out of the old step
             box.innerHTML = html;
+            const role = box.querySelector('[data-map-role-option]') ? '' : S.userRole;
+            box.insertAdjacentHTML('afterbegin', joinContextHtml(sid, role));
             const progress = box.querySelector('.join-steps');
             syncEventJoinStep(dirId, progress?.dataset.joinStep || '');
             // Owner 05.11 (docs/FRONTEND_SCREENS.md §1.5): title → strip → choices.
@@ -11946,6 +12019,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!box) return joinInvitedDirection(safeDirId);
             if (!box.hidden) return collapseJoinInline(safeDirId);
             if (warnActiveDealElsewhere(safeDirId)) return false;
+            const greeting = document.querySelector(`[data-event-banner="${safeDirId}"] [data-invite-welcome]`);
+            if (greeting) {
+                greeting.remove();
+                localStorage.setItem('wt_welcome_seen', '1');
+            }
             S.joinInlineDirId = safeDirId;
             box.hidden = false;
             setJoinCtaOpen(safeDirId, true);
@@ -17912,6 +17990,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             _mapPicker.onConfirm = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
             _mapPicker.onCancel = typeof opts.onCancel === 'function' ? opts.onCancel : null;
             overlay.style.display = 'block';
+            const context = document.getElementById('map-picker-context');
+            if (context) context.innerHTML = opts.joinDirId ? joinContextHtml(opts.joinDirId, opts.joinRole) : '';
             const hint = document.getElementById('map-picker-hint');
             if (hint) hint.textContent = opts.hint || uiText('Перетягни карту так, щоб пін був на місці події');
             if (hint) hint.classList.remove('is-dismissed');   // owner 07.11: a fresh picker shows its first step again
@@ -18507,6 +18587,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         function clearPickupPoint() {
             S._passengerJoinStage = null;   // D171: nothing left to protect
+            S._passengerJoinDirectionId = null;
+            S._passengerJoinAwaitingAfterReadId = 0;
             S.pickupCoords = null;
             S.pickupLabel = '';
             S.pickupKind = '';
@@ -18613,6 +18695,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     lat: S.pickupCoords?.lat,
                     lng: S.pickupCoords?.lng,
                     fallbackCenters: pickupPickerFallbackCenters(dirId),
+                    joinDirId: S.joinInlineDirId === dirId ? dirId : null,
+                    joinRole: isDriverStart ? 'driver' : 'client',
                     // Owner 07.11 (FRONTEND_SCREENS frame 4): the bubble says only the first step — the locked button already says
                     // «Перетягніть карту, щоб обрати»; it leaves after the first own move (dismissPickerHint).
                     hint: options?.hint || (isDriverStart
