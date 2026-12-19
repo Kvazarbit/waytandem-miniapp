@@ -4939,6 +4939,18 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         // ─── HYDRATE ───
+        function syncFinishedTripView(source) {
+            // The partner may have finished first. Only the fresh subscription list settles the map.
+            if (S._finishedTripView && !S.outing && !S.subscriptions.length && !S.pendingMatches.length) {
+                waitingForPartner = false;
+                S.mapNewsFilter = 'all';
+                S.mapEventFilter = 'all';
+                if (S.currentScreen !== 'explore') switchScreen('explore');
+            }
+            S._finishedTripView = false;
+            maybeOpenCompletedTripRatingSheet(source);
+        }
+
         async function hydrate() {
             if (!S.apiBase || !S.userId) { renderNews(); renderBoard(); renderTrips(); renderSubBar(); return; }
             showSkeleton();
@@ -5000,7 +5012,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             notifyLifecycleTransitions(previousTrip, S.activeTrip, { allowNewTrip: S.didInitialHydrate });
             S.didInitialHydrate = true;
             if (S.activeTrip) lastKnownTripForRating = { ...S.activeTrip };
-            else maybeOpenCompletedTripRatingSheet('hydrate');
+            S._finishedTripView = !S.activeTrip && !!(previousTrip || S._finishedTripView);
             S.pendingMatches = resolvePendingMatchesPayload(data);
             S.proposedMatch = (S.activeTrip || S.pendingMatches.length) ? null : (data.proposed_match || null);
             if (!S.proposedMatch) closeMapResultPanelIfNoProposedMatch();
@@ -5011,6 +5023,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             let subscriptionsUpdated = false;
             try { subscriptionsUpdated = applySubscriptionsPayload(subs); }
             finally { S._subscriptionApplyReadId = previousSubscriptionApplyReadId; }
+            if (!S.activeTrip && subscriptionsUpdated) syncFinishedTripView('hydrate');
             // An ended trip cannot revive its old search while refresh is unavailable.
             if (previousTrip && !S.activeTrip && !subscriptionsUpdated) S.subscriptionSearchHeld = true;
             // Suppress a just-switched-from/unsubscribed direction while the server
@@ -5087,10 +5100,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     notifyLifecycleTransitions(previousTrip, S.activeTrip, { allowNewTrip: S.didInitialHydrate });
                     S.didInitialHydrate = true;
                     if (S.activeTrip) lastKnownTripForRating = { ...S.activeTrip };
-                    // If waiting for partner and trip is gone — partner finished, show rating from any screen.
-                    if (waitingForPartner && !S.activeTrip && lastKnownTripForRating) {
-                        maybeOpenCompletedTripRatingSheet('poll');
-                    }
+                    S._finishedTripView = !S.activeTrip && !!(previousTrip || S._finishedTripView);
                     S.pendingMatches = resolvePendingMatchesPayload(data);
                     S.proposedMatch = (S.activeTrip || S.pendingMatches.length) ? null : (data.proposed_match || null);
                     suppressManualSearchProposedMatch();
@@ -5100,7 +5110,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     // refresh subscriptions before any map-result banner is allowed
                     // to reopen from stale in-memory search state. While held, retry this
                     // read on the existing poll cycle; failure never fabricates an exit.
-                    if ((previousTrip && !S.activeTrip) || S.subscriptionSearchHeld) {
+                    if (S._finishedTripView || S.subscriptionSearchHeld) {
                         const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`, { silent: true });
                         if (readId !== acceptedHydrateRead || viewerId !== S.userId) return;
                         const previousSubscriptionApplyReadId = S._subscriptionApplyReadId;
@@ -5109,6 +5119,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         try { subscriptionsUpdated = applySubscriptionsPayload(subs); }
                         finally { S._subscriptionApplyReadId = previousSubscriptionApplyReadId; }
                         if (!subscriptionsUpdated) S.subscriptionSearchHeld = true;
+                        else if (S._finishedTripView) syncFinishedTripView('poll');
                         S.boardSubSet = new Set(S.subscriptions.map(s => String(s.direction_id)));
                         suppressManualSearchProposedMatch();
                         syncTerminalIdleState('poll');
@@ -12367,6 +12378,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         async function afterLeavingEvent(message) {
             S._completedPanelDismissed = null;
+            waitingForPartner = false;
+            S.mapNewsFilter = 'all';
+            S.mapEventFilter = 'all';
             closeMapResultPanel();
             showToast(message, 'success');
             await hydrate();
@@ -13200,7 +13214,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     <div data-finish-own-confirm="true">
                         <div class="sheet-title">Завершити свій виїзд?</div>
                         <div class="sheet-sub">🎯 ${escapeHtml(outing.direction_title || 'Подія')}</div>
-                        <div style="margin:10px 0 14px;font-size:13px;line-height:1.45;color:var(--text-secondary);">Після цього нових попутників вам у цьому виїзді не пропонуємо, авто зникне з карти. Новий виїзд — окремою дією.</div>
+                        <div style="margin:10px 0 14px;font-size:13px;line-height:1.45;color:var(--text-secondary);">${uiText('Авто зникне з карти · ви вийдете з події')}</div>
                         <div class="sheet-actions" style="flex-direction:row;">
                             <button class="btn btn-success" id="finish-own-yes" style="flex:1;">Так, завершити виїзд</button>
                             <button class="btn btn-secondary" id="finish-own-no" style="flex:1;">Ще ні</button>
@@ -13220,10 +13234,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!beginOp('finish_own_outing')) return false;
             try {
                 const resp = await apiWithStatus('/api/v3/trip/finish-own', { method: 'POST', silent: true, body: JSON.stringify({
-                    user_id: S.userId, direction_id: outing.direction_id, crew_id: outing.crew_id
+                    user_id: S.userId, direction_id: outing.direction_id, crew_id: outing.crew_id, end_outing: true
                 }) });
                 const res = resp?.data;
                 if (resp?.ok && res?.status === 'ok') {
+                    if (res.left_event) return afterLeavingEvent(uiText('🎉 Подорож завершена! Дякуємо.'));
                     showToast(uiText('🏁 Ваш виїзд завершено'), 'success');
                     await hydrate();
                     await refreshMap();   // the closed car leaves the map, so «my crew» is recomputed before the header
@@ -16200,7 +16215,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             waitingForPartner = false;
             try { localStorage.removeItem(_stateKey('wfp')); } catch (_) { }
 
-            if (!explicit && (isAppInBackground || S.roleGateOpen || S.matchSheetOpen || isSheetOpen())) {
+            if (!explicit && ((!S.outing && Array.isArray(S.subscriptions) && !S.subscriptions.length) || isAppInBackground || S.roleGateOpen || S.matchSheetOpen || isSheetOpen())) {
                 if (!S.completedRatingNotifiedIds.has(reqId)) {
                     S.completedRatingNotifiedIds.add(reqId);
                     notifyCriticalEvent('trip_completed', reqId);
@@ -16466,10 +16481,15 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const res = await api('/api/v3/trip/done', {
                     method: 'POST',
                     body: JSON.stringify({ request_id: safeReqId, user_id: S.userId, role: S.activeTrip.viewer_role || S.userRole,
+                                           ...(options.endOuting === true ? { end_outing: true } : {}),
                                            ...(options.finishIntent ? { finish_intent: options.finishIntent } : {}) })
                 });
                 if (res?.status === 'ok') {
                     if (res?.completed) {
+                        if (tripSnapshot.viewer_role === 'driver' ? res.driver_left_event : res.left_event) {
+                            if (ratingContext) queueRatingContext(ratingContext, tripSnapshot);
+                            return afterLeavingEvent(uiText('🎉 Подорож завершена! Дякуємо.'));
+                        }
                         showToast(options.finishIntent === 'stay' ? uiText('🏁 Пару завершено — ви на події')
                             : (ratingIsStayOnEvent(ratingContext) ? uiText('🏁 Пару завершено. Оцініть попутника — ваш виїзд триває') : uiText('🎉 Подорож завершена! Дякуємо.')), 'success');
                         waitingForPartner = false;
@@ -16497,10 +16517,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             } finally { endOp(opKey); }
         }
 
-        async function finishAllDriverPassengers() {
+        async function finishAllDriverPassengers(endOuting = false) {
             if (!S.activeTrip || S.activeTrip.viewer_role !== 'driver') return;
             const passengers = orderedPickupPassengers(S.activeTrip)
-                .filter(p => passengerRequestId(p) && !passengerFinishFlags(p).driverFinished);
+                .filter(p => passengerRequestId(p) && !passengerFinishFlags(p).driverFinished && (!endOuting || passengerHasStarted(p, S.activeTrip)));
             if (!passengers.length) {
                 showToast('Фініш уже відмічено для всіх активних попутників', '');
                 return;
@@ -16510,14 +16530,15 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 let ok = 0;
                 const tripSnapshot = { ...S.activeTrip };
                 const completedContexts = [];
+                let leftEvent = false;
                 for (const passenger of passengers) {
                     const reqId = passengerRequestId(passenger);
                     const passengerId = parseInt(passenger?.user_id || 0, 10) || 0;
                     const res = await api('/api/v3/trip/done', {
                         method: 'POST',
-                        body: JSON.stringify({ request_id: reqId, user_id: S.userId, role: 'driver' })
+                        body: JSON.stringify({ request_id: reqId, user_id: S.userId, role: 'driver', ...(endOuting === true ? { end_outing: true } : {}) })
                     });
-                    if (res?.status === 'ok') ok += 1;
+                    if (res?.status === 'ok') { ok += 1; if (res.driver_left_event) leftEvent = true; }
                     if (res?.completed) {
                         const ctx = ratingContextForRequest(tripSnapshot, reqId, passengerId);
                         if (ctx) {
@@ -16526,6 +16547,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         }
                     }
                 }
+                if (leftEvent) return afterLeavingEvent(uiText('🎉 Подорож завершена! Дякуємо.'));
                 if (completedContexts.length && !isSheetOpen()) openRatingSheet(completedContexts[0]);
                 showToast(uiFmt('⏳ Фініш відмічено для {ok}/{n}. Чекаємо підтверджень попутників.', { ok, n: passengers.length }), ok === passengers.length ? '' : 'error');
                 waitingForPartner = false;
@@ -16534,7 +16556,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             } finally { endOp('finish_all_driver_passengers'); }
         }
 
-        async function confirmAllUnconfirmedFinishers() {
+        async function confirmAllUnconfirmedFinishers(endOuting = false) {
             if (!S.activeTrip || S.activeTrip.viewer_role !== 'driver') return;
             const finishers = unconfirmedCrewFinishers(S.activeTrip);
             if (!finishers.length) {
@@ -16546,20 +16568,22 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 let ok = 0;
                 const tripSnapshot = { ...S.activeTrip };
                 const completedContexts = [];
+                let leftEvent = false;
                 for (const passenger of finishers) {
                     const reqId = passengerRequestId(passenger);
                     const passengerId = parseInt(passenger?.user_id || 0, 10) || 0;
                     const ctx = ratingContextForRequest(tripSnapshot, reqId, passengerId);
                     const res = await api('/api/v3/trip/done', {
                         method: 'POST',
-                        body: JSON.stringify({ request_id: reqId, user_id: S.userId, role: 'driver' })
+                        body: JSON.stringify({ request_id: reqId, user_id: S.userId, role: 'driver', ...(endOuting === true ? { end_outing: true } : {}) })
                     });
-                    if (res?.status === 'ok') ok += 1;
+                    if (res?.status === 'ok') { ok += 1; if (res.driver_left_event) leftEvent = true; }
                     if (res?.completed && ctx) {
                         queueRatingContext(ctx, tripSnapshot);
                         completedContexts.push(ctx);
                     }
                 }
+                if (leftEvent) return afterLeavingEvent(uiText('🎉 Подорож завершена! Дякуємо.'));
                 if (completedContexts.length && !isSheetOpen()) openRatingSheet(completedContexts[0]);
                 showToast(uiFmt('✅ Підтверджено фініш {ok}/{n}', { ok, n: finishers.length }), ok === finishers.length ? 'success' : 'error');
                 waitingForPartner = false;
@@ -16631,8 +16655,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // D543: each choice carries its consequence in one short line (the long two-paragraph note is gone)
             const choice = (label, consequence, kind) => `<span>${uiText(label)}</span><span data-finish-consequence="${kind}" style="font-size:12px;font-weight:500;line-height:1.35;opacity:.9;white-space:normal;">${uiText(consequence)}</span>`;
             const choiceStyle = 'display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;';
+            const driverChoice = S.activeTrip?.viewer_role === 'driver' && target.rest === 0 && !S.pendingMatches?.length;
             const yesButtons = passengerIntent
                 ? `<div data-finish-choices="true" style="display:flex;flex-direction:column;gap:8px;"><button class="btn btn-success" id="own-finish-yes" data-finish-intent="stay" style="${choiceStyle}">${choice('🎪 Залишаюсь', 'Участь збережеться · пошук авто — коли попросите', 'stay')}</button><button class="btn btn-secondary" id="own-finish-end" data-finish-intent="end" style="${choiceStyle}">${choice('🚪 Завершити участь у події', 'Ви вийдете з події · історія, контакти й оцінки збережуться', 'end')}</button></div>`
+                : driverChoice
+                ? `<div data-driver-finish-choices style="display:grid;gap:8px;"><button class="btn btn-success" id="own-finish-end" data-finish-intent="end" style="${choiceStyle}">${choice('🏁 Завершити подорож', 'Авто зникне з карти · ви вийдете з події', 'end')}</button><button class="btn btn-secondary" id="own-finish-yes" data-finish-intent="stay">${uiText('🎪 Залишаюсь')}</button></div>`
                 : `<button class="btn btn-success" id="own-finish-yes" style="flex:1;">${yesLabel}</button>`;
             return new Promise(resolve => {
                 openSheet(`
@@ -16643,9 +16670,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         <!-- «Так» ліворуч, «Ще ні» праворуч: дія фінішу в доці завжди праворуч, тож другий тап
                              подвійного тапу (навіть під час виїзду шторки) влучає в «Ще ні» або в текст. Нижнє поле
                              тримає кнопки над зоною меню: тап у зону вкладок нічого не записує (guard 412/390). -->
-                        <div class="sheet-actions" style="flex-direction:${passengerIntent ? 'column' : 'row'};align-items:stretch;">
+                        <div class="sheet-actions" style="flex-direction:${passengerIntent || driverChoice ? 'column' : 'row'};align-items:stretch;">
                             ${yesButtons}
-                            <button class="btn ${passengerIntent ? 'btn-ghost' : 'btn-secondary'}" id="own-finish-no" style="${passengerIntent ? 'width:100%;' : 'flex:1;'}">${uiText('Ще ні')}</button>
+                            <button class="btn ${passengerIntent || driverChoice ? 'btn-ghost' : 'btn-secondary'}" id="own-finish-no" style="${passengerIntent || driverChoice ? 'width:100%;' : 'flex:1;'}">${uiText('Ще ні')}</button>
                         </div>
                         <div aria-hidden="true" style="height:calc(var(--nav-height) + var(--safe-bottom) + 16px);"></div>
                     </div>
@@ -16658,17 +16685,24 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 // slides in, 0.4 s) must not choose an intent: the two choices act only after 450 ms; «Ще ні» acts at once.
                 const armedAt = Date.now() + 450;
                 const confirmWith = finishIntent => async () => {
-                    if (passengerIntent && Date.now() < armedAt) return;
+                    if ((passengerIntent || driverChoice) && Date.now() < armedAt) return;
                     yes.disabled = true; no.disabled = true; if (end) end.disabled = true;
                     closeSheet();
                     const fresh = ownFinishTarget(kind, reqId);
-                    const same = !!fresh && fresh.crewId === target.crewId && fresh.dirId === target.dirId
+                    const endOuting = driverChoice && finishIntent === 'end';
+                    const same = !!fresh && (!endOuting || (!fresh.rest && !S.pendingMatches?.length)) && fresh.crewId === target.crewId && fresh.dirId === target.dirId
                         && fresh.reqIds.join(',') === target.reqIds.join(',');
                     if (!same) { showToast(uiText('Стан поїздки змінився — перевірте картку'), ''); resolve(false); return; }
+                    if (endOuting && kind === 'driver_dock') {
+                        resolve(await (target.multi ? finishAllDriverPassengers(true)
+                            : finishTripForRequest(target.reqIds[0], { endOuting: true })));
+                        return;
+                    }
                     if (kind === 'driver_dock') { resolve(await finishDriverTripFromDock()); return; }
-                    if (kind === 'driver_all') { resolve(await finishAllDriverPassengers()); return; }
-                    if (kind === 'all_finishers') { resolve(await confirmAllUnconfirmedFinishers()); return; }
+                    if (kind === 'driver_all') { resolve(await finishAllDriverPassengers(endOuting)); return; }
+                    if (kind === 'all_finishers') { resolve(await confirmAllUnconfirmedFinishers(endOuting)); return; }
                     const opts = kind === 'trip' ? { tripSnapshot: { ...S.activeTrip } } : { ...(options || {}) };
+                    if (endOuting) opts.endOuting = true;
                     if (passengerIntent && finishIntent) opts.finishIntent = finishIntent;
                     resolve(await finishTripForRequest(target.reqIds[0], opts));
                 };
