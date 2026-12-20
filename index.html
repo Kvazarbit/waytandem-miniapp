@@ -215,6 +215,7 @@
         }
 
         .header-help-btn {
+            flex: 0 0 28px;
             width: 28px;
             height: 28px;
             border-radius: 50%;
@@ -1418,7 +1419,7 @@
             filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
         }
         /* «Гармошка» «Візьму участь»: кроки розгортаються в тій самій шторці (власник 2026-09-26). */
-        #sub-bar > :is(.sub-bar-crew, .sub-bar-chip):first-child:has(+ .map-scope-btn:last-child) {
+        #sub-bar > :is(.sub-bar-crew, .sub-bar-chip):first-child:has(+ .map-scope-btn) {
             display: block; flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         @media (max-width: 375px) {
@@ -1622,12 +1623,15 @@
             color: #fbbf24;
             transition: all 0.3s ease;
         }
-        .map-fab.location-active {
-            background: var(--accent) !important;
-            border-color: var(--accent) !important;
-            color: #000 !important;
-            box-shadow: 0 0 15px var(--accent-glow);
+        .leaflet-marker-icon.pin-displaced::before {
+            content: ''; position: absolute; pointer-events: none;
+            left: 50%; top: 50%; width: var(--leader-length); height: 2px;
+            background: #64748b; box-shadow: 0 0 0 1px #fff9;
+            transform-origin: left center; transform: rotate(var(--leader-angle)); z-index: -1;
         }
+        #map-location-btn .location-fix { visibility: hidden; }
+        #map-location-btn.location-active { border-color: #4285f4; color: #4285f4; }
+        #map-location-btn.has-fix .location-fix { visibility: visible; }
 
         /* Маркер власної локації — синя пульсуюча точка */
         .my-loc-dot {
@@ -2489,6 +2493,18 @@
         /* Активний фільтр над картою має суцільну яскраву заливку,
            тому текст робимо темним — читається і на світлій, і на темній карті.
            Стосується лише смуги над картою (#news-strip), не екрана новин. */
+        #news-strip .news-banner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 4px;
+            min-height: 44px;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        #news-strip .news-banner-count { margin: 0; font-variant-numeric: tabular-nums; }
+        #news-strip .news-banner-count:empty { display: none; }
         #news-strip .news-banner.active .news-banner-title,
         #news-strip .news-banner.active .news-banner-count {
             color: #0b1117;
@@ -3813,14 +3829,15 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         <div class="header">
             <div class="header-title" role="button" tabindex="0" title="Як це працює" data-i18n-title="ui.056" aria-label="WayTandem — як це працює" data-i18n-aria-label="ui.058" style="cursor:pointer;" onclick="showWelcomeSheet()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); showWelcomeSheet(); }"><span class="accent">Way</span>Tandem</div>
             <div class="header-right">
-                <button class="header-help-btn" id="welcome-help-btn" type="button" title="Що тут робити?" data-i18n-title="ui.057" aria-label="Що тут робити?" data-i18n-aria-label="ui.057" aria-expanded="false" aria-controls="screen-help" onclick="toggleScreenHelp()">?</button>
                 <div class="role-pill none" id="role-pill" onclick="openRoleSelector()"></div>
                 <div class="avatar-btn" id="avatar-btn" onclick="switchScreen('profile')"></div>
             </div>
         </div>
 
         <!-- SUBSCRIPTION BAR -->
-        <div class="sub-bar" id="sub-bar"></div>
+        <div class="sub-bar" id="sub-bar">
+            <button class="header-help-btn" id="welcome-help-btn" type="button" title="Що тут робити?" data-i18n-title="ui.057" aria-label="Що тут робити?" data-i18n-aria-label="ui.057" aria-expanded="false" aria-controls="screen-help" onclick="toggleScreenHelp()">?</button>
+        </div>
         <div class="screen-help" id="screen-help" role="region" aria-label="Підказка й пошук" data-i18n-aria-label="ui.059" hidden></div>
 
         <!-- MAIN SCREENS -->
@@ -5794,7 +5811,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 renderEventChoiceLine();
             }
             const pts = requestPersonMapPoints(m, pid);
-            return pts.length ? fitMapCoordsAboveOverlays(pts, 15) : false;
+            return pts.length ? fitMapCoordsAboveOverlays(pts, pts.length > 1 ? 19 : 15) : false;
         }
 
         // The request sheet's title says what happened to me when all its rows are of one kind (owner 07.11); mixed → the neutral name.
@@ -6112,9 +6129,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const fallback = subBarIdleFallback();
                 parts.push(`<div class="sub-bar-text" role="button" tabindex="0" onclick="${fallback.action}">${escapeHtml(fallback.label)}</div>`);
             }
-            const scopeToggle = mapScopeToggleHtml();   // DM-2026-11-04-001 r3.4: the former «Режим» button, last in the strip
+            const scopeToggle = mapScopeToggleHtml();   // DM-2026-11-04-001 r3.4: the former «Режим» button, before help
             if (scopeToggle) parts.push(scopeToggle);
+            const help = bar.querySelector?.('#welcome-help-btn');
             bar.innerHTML = parts.join('');
+            if (help) bar.appendChild(help);
         }
 
         // ─── OPEN CREW ───
@@ -6333,7 +6352,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         // UX-fix: режим-бар і чипи категорій лежать ПОВЕРХ карти (z-index вище за
         // leaflet-панелі), тому попап, відкритий близько до верху, ховався під ними.
         // autoPan з верхнім відступом ~170px гарантує, що попап завжди видно повністю.
-        // Праворуч на мапі плаває кнопка 📍 (#map-location-btn, ~44 px + 16 px поля),
+        // Праворуч на мапі плаває кнопка геолокації (#map-location-btn, ~44 px + 16 px поля),
         // тому картка не повинна підходити до правого краю ближче ніж на 64 px.
         // Відступи рахуються з фактичної розкладки, щоб картка разом із піном під нею
         // вміщалась у видиму мапу: зверху — під верхнім блоком (рубрики / «Режим:»),
@@ -6400,6 +6419,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             S.map.on('popupopen', (e) => { S._openMapCard = e.popup; });
             S.map.on('popupclose', (e) => { if (S._openMapCard === e.popup) S._openMapCard = null; });
             S.map.attributionControl.setPrefix(false);
+            S.map.on('moveend', separateLinkedPins);
             L.tileLayer(MAP_TILE_URL, { maxZoom: 19, attribution: MAP_TILE_ATTRIBUTION }).addTo(S.map);
             // No browser GPS prompt on startup: user location is explicit via the map button.
             const controls = document.createElement('div');
@@ -6428,7 +6448,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             locBtn.id = 'map-location-btn';
             locBtn.className = 'map-fab';
             locBtn.type = 'button';
-            locBtn.textContent = '📍';
+            locBtn.setAttribute('aria-pressed', 'false');
+            locBtn.innerHTML = '<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/><circle class="location-fix" cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>';
             locBtn.setAttribute('aria-label', uiText('Показати мою локацію'));
             locBtn.title = uiText('Показати мою локацію');
             locBtn.setAttribute('data-i18n-aria-label', 'ui.619');
@@ -6619,7 +6640,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (_myLocMarker && S.map) { S.map.removeLayer(_myLocMarker); }
             _myLocMarker = null;
             const btn = document.getElementById('map-location-btn');
-            if (btn) btn.classList.remove('location-active');
+            if (btn) {
+                btn.classList.remove('location-active');
+                btn.classList.remove('has-fix');
+                btn.setAttribute?.('aria-pressed', 'false');
+            }
         }
 
         function toggleMyLocation() {
@@ -6630,11 +6655,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (tgLoc && _tgGpsPrompt) return;
             if (_myLocWatchId !== null) { stopMyLocationWatch(); return; }
             if (document.hidden) return;
-            // Вмикаємо: одразу підсвічуємо кнопку (зелений активний стан)
-            if (btn) btn.classList.add('location-active');
+            // The ring signals tracking. The centre dot waits for the first position.
+            if (btn) {
+                btn.classList.add('location-active');
+                btn.setAttribute?.('aria-pressed', 'true');
+            }
             let firstFix = true;
             const onPos = ({ lat, lng, acc }) => {
-                if (firstFix) clearGpsRefusal();
+                if (firstFix) { clearGpsRefusal(); btn?.classList.add('has-fix'); }
                 S._lastKnownPos = { lat, lng, at: Date.now(), acc };
                 const ll = [lat, lng];
                 if (!_myLocMarker) {
@@ -6782,13 +6810,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             renderCrewMembersOnMap();
             renderEventPointsOnMap();
             renderOwnWaitingPointOnMap();
+            separateLinkedPins();
             maybeInitialDiscoveryFit();
-            maybeInitialContextFit();
             // Crew details live on the icon-only pin popup. Do not duplicate
             // the same drivers as bottom overlay cards; they cover the map.
             renderMapOverlay([]);
             renderMapFocusButton();
             renderNewsStrip();
+            maybeInitialContextFit();
             refreshOpenNearbyCrewsSheet();
             // Fresh map capacity must replace an already-visible auto-search
             // choice, but a late refresh may never overwrite a newer manual,
@@ -6861,6 +6890,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (S.currentScreen !== 'explore' || !S.map) return;
             if (S._initialContextFitDone && S._initialContextFitOwnFramed) return;
             if (S.mapViewHeldByUser || S._openMapCard) return;
+            if (S._incomingPickupFocusedKey && S._incomingPickupMarker && S.map.hasLayer(S._incomingPickupMarker)) {
+                // Initial hydration can open the request before the filter bar has its final height.
+                if (!S._initialContextFitDone && S._initialRequestFrame) {
+                    fitMapCoordsAboveOverlays(S._initialRequestFrame, 19);
+                    S._initialContextFitDone = true;
+                }
+                return;
+            }
             const context = mapContextScoped();
             if (!context || context.kind !== 'subscription') return;
             const own = passiveOwnWaitingPoint(context);
@@ -9995,10 +10032,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         function mapScopeToggleHtml() {
-            // the map scope button («📍 Ви в події» / «🌐 Загальна»), only in a subscription context (not during a trip)
+            // the map scope button («Ви в події» / «🌐 Загальна»), only in a subscription context (not during a trip)
             if (!renderMapModeStrip(true)) return '';
             const isSub = S.mapScope !== 'all';
-            return `<button class="map-scope-btn ${isSub ? 'scope-sub' : ''}" data-map-scope-toggle="true" onclick="toggleMapScope()" type="button">${isSub ? uiText('📍 Ви в події') : uiText('🌐 Загальна')}</button>`;
+            return `<button class="map-scope-btn ${isSub ? 'scope-sub' : ''}" data-map-scope-toggle="true" onclick="toggleMapScope()" type="button">${isSub ? uiText('Ви в події') : uiText('🌐 Загальна')}</button>`;
         }
 
         function toggleMapScope() {
@@ -10036,27 +10073,26 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     String(c?.direction_id || '') === String(context.dirId || '') &&
                     safeCount(c?.seats_free ?? c?.free_seats ?? c?.available_seats) > 0
                 ).length;
-                // Г (запис 57): замість «Подія 0/1» — дія «📍 Подія» і один із трьох станів точки.
+                // Г (запис 57): замість «Подія 0/1» — дія «Подія» і один із трьох станів точки.
                 const eventState = eventPointStateForMapContext(context);
                 if (eventState.state === 'loading') ensureEventPointForMap(context.dirId);
                 // «на карті» — лише коли пін справді намальовано; якщо його ховає лінза «Водії/Попутники», чип пропонує показати.
                 const eventShown = eventState.state === 'ready' && mapEventPointsForCurrentMap().length > 0;
                 const eventSub = { ready: eventShown ? uiText('на карті') : uiText('показати'), loading: uiText('завантажуємо…'), error: uiText('не вдалося завантажити'), missing: uiText('без координат') }[eventState.state] || '';
                 const cards = [
-                    { key: 'event', title: uiText('📍 Подія'), color: '#fbbf24', count: '', sub: eventSub, onclick: 'onMapEventChip()' },
+                    { key: 'event', title: uiText('Подія'), color: '#fbbf24', count: '', sub: eventSub, onclick: 'onMapEventChip()' },
                     { key: 'drivers', title: uiText('Водії'), color: '#38bdf8', count: drivers, sub: drivers > 0 ? uiFmt('{n} з місцями', { n: driversWithSeats }) : '' },
                     { key: 'passengers', title: uiText('Попутники'), color: '#34d399', count: livePassengerCountForMapContext(context) },
                 ];
                 strip.style.display = 'grid';
-                strip.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+                strip.style.gridTemplateColumns = 'repeat(3, minmax(max-content, 1fr))';
                 strip.innerHTML = cards.map(c => {
                     const active = S.mapEventFilter === c.key;
                     const nextFilter = active ? 'all' : c.key;
-                    return `<div class="news-banner ${active ? 'active' : ''}" onclick="${c.onclick || `setMapEventFilter('${nextFilter}')`}" style="background:${active ? c.color : 'var(--bg-card)'};border-color:${active ? c.color : 'var(--border)'};">
-                        <div class="news-banner-title">${c.title}</div>
-                        <div class="news-banner-count">${c.count}</div>
-                        ${c.sub ? `<div style="font-size:9px;color:${active ? 'rgba(8,16,24,0.7)' : 'var(--text-muted)'};margin-top:1px;">${c.sub}</div>` : ''}
-                    </div>`;
+                    return `<button type="button" aria-pressed="${active}" class="news-banner ${active ? 'active' : ''}" aria-label="${escapeAttr([c.title, c.count, c.sub].filter(v => v !== '' && v != null).join(' · '))}" onclick="${c.onclick || `setMapEventFilter('${nextFilter}')`}" style="background:${active ? c.color : 'var(--bg-card)'};border-color:${active ? c.color : 'var(--border)'};">
+                        <span class="news-banner-title">${c.title}</span>
+                        <span class="news-banner-count">${c.count}</span>
+                    </button>`;
                 }).join('');
                 return;
             }
@@ -10068,14 +10104,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 { key: 'work', title: uiText('Робота'), color: '#38bdf8', rgb: '56, 189, 248', count: buckets.work },
             ];
             strip.style.display = 'grid';
-            strip.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+            strip.style.gridTemplateColumns = 'repeat(3, minmax(max-content, 1fr))';
             strip.innerHTML = cards.map(c => {
                 const active = S.mapNewsFilter === c.key;
                 const nextFilter = active ? 'all' : c.key;
-                return `<div class="news-banner ${active ? 'active' : ''}" onclick="setMapNewsFilter('${nextFilter}')" style="background:${active ? c.color : `linear-gradient(rgba(${c.rgb}, 0.16), rgba(${c.rgb}, 0.16)), var(--bg-card)`};border-color:${active ? c.color : `rgba(${c.rgb}, 0.45)`};">
-                    <div class="news-banner-title">${c.title}</div>
-                    <div class="news-banner-count">${c.count}</div>
-                </div>`;
+                return `<button type="button" aria-pressed="${active}" class="news-banner ${active ? 'active' : ''}" onclick="setMapNewsFilter('${nextFilter}')" style="background:${active ? c.color : `linear-gradient(rgba(${c.rgb}, 0.16), rgba(${c.rgb}, 0.16)), var(--bg-card)`};border-color:${active ? c.color : `rgba(${c.rgb}, 0.45)`};">
+                    <span class="news-banner-title">${c.title}</span>
+                    <span class="news-banner-count">${c.count}</span>
+                </button>`;
             }).join('');
         }
 
@@ -10164,9 +10200,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             });
 
             if (!uniq.length) { showToast('Немає пінів цього типу на карті', ''); return; }
-            const fitOptions = mapFocusFitOptions();
-            if (uniq.length === 1) S.map.fitBounds(singlePointFitBounds(uniq[0]), fitOptions);
-            else S.map.fitBounds(uniq, fitOptions);
+            fitMapCoordsAboveOverlays(uniq, uniq.length > 1 ? 19 : 15);
         }
 
         async function setMapEventFilter(filter) {
@@ -11252,11 +11286,18 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!S.map || !context) return;
             S.mapViewHeldByUser = false;   // D166: 🎯 / an explicit context switch frames the map again
             const coords = activeMapContextCoords(context);
+            // The chosen request may no longer be listed among available people.
+            if (context.kind === 'subscription' && mapContextScoped()) {
+                const event = eventPointForMapContext(context);
+                if (event) _pushMapCoord(coords, event.lat, event.lng);
+                S._eventChoiceLine?.getLatLngs?.().forEach(p => _pushMapCoord(coords, p.lat, p.lng));
+            }
             if (!coords.length) {
                 showToast('У цієї події ще немає точки на карті', '');
                 return;
             }
-            fitMapCoordsAboveOverlays(coords, 15);
+            const unique = Array.from(new Map(coords.map(p => [p.join(','), p])).values());
+            fitMapCoordsAboveOverlays(unique, unique.length > 1 ? 19 : 15);
         }
 
         function guardMapFilterChange(filter) {
@@ -11602,6 +11643,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         function eventStageFor(ctx) {
             if (!ctx?.isSub) return 'intro';
+            const trip = S.activeTrip;
+            if (trip?.viewer_role === 'driver' && ctx.dirId && String(trip.direction_id) === String(ctx.dirId)) {
+                const phase = mapTripDockPhase(trip);
+                return phase === 'driving' ? 'riding' : phase === 'pickup' ? 'pickup' : 'reserved';
+            }
             const self = Array.isArray(ctx.members) ? ctx.members.find(m => String(m?.user_id || '') === String(S.userId || '')) : null;
             const byStatus = { searching: 'search', subscribed: 'search', waiting_response: 'pending', in_crew: 'reserved',
                                awaiting_pickup: 'pickup', riding: 'riding', finished: 'finished' };
@@ -12176,7 +12222,83 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return Math.max(0, Math.ceil(mapBottom - top));
         }
 
-        function mapFitOptionsAboveOverlays(maxZoom = 15) {
+        // Use the visible map rectangle. Keep either the width above the controls or the height beside them.
+        function mapFrameSpace() {
+            const map = S.map, rect = map.getContainer().getBoundingClientRect();
+            const top = mapPopupTopInset();
+            const bottom = mapBottomOverlayObstructionPx();
+            const stack = document.querySelector('.map-fab-stack');
+            const fab = stack?.getBoundingClientRect();
+            const controls = fab?.width && fab.height && getComputedStyle(stack).visibility !== 'hidden';
+            return { width: rect.width, height: rect.height, top, bottom,
+                side: controls ? Math.ceil(rect.right - fab.left) : 0,
+                above: controls ? Math.ceil(rect.bottom - fab.top) : 0 };
+        }
+
+        // At long range the start and wait point may be just one pixel apart.
+        // Shift only the displayed icons, keeping the route and geographical points intact.
+        function separateLinkedPins() {
+            const map = S.map;
+            if (!map?.latLngToContainerPoint || !map.getContainer) return;
+            const carAndPeople = S.activeTrip ? (S._crewMemberMarkers || []) :
+                [...(S.mapMarkers || []), S._ownWaitMarker, S._pickupMarker, S._incomingPickupMarker, S._eventChoicePin];
+            const markers = [...(S.eventMarkers || []), ...carAndPeople].filter(m => m?.getElement?.() && map.hasLayer(m));
+            const linked = S._eventChoiceLine?.getLatLngs?.() || [];
+            const space = mapFrameSpace();
+            const placed = [];
+            const free = (x, y) => x >= 21 && x <= space.width - 21 && y >= space.top + 21 &&
+                y <= space.height - space.bottom - 21 &&
+                (x <= space.width - space.side - 21 || y <= space.height - space.above - 21) &&
+                !placed.some(p => Math.abs(x - p.x) < 38 && Math.abs(y - p.y) < 38);
+            for (const marker of markers) {
+                const el = marker.getElement();
+                el.style.translate = '';
+                el.classList.remove('pin-displaced');
+                if (!S.activeTrip && !linked.some(ll => ll.equals(marker.getLatLng(), 0.000001))) continue;
+                const point = map.latLngToContainerPoint(marker.getLatLng());
+                const [ax, ay] = marker.options.icon.options.iconAnchor || [17, 17];
+                const x = point.x + 17 - ax, y = point.y + 17 - ay;
+                if (x < 0 || y < 0 || x > space.width || y > space.height) continue;
+                let dx = 0, dy = 0;
+                if (!free(x, y) && placed.some(p => Math.abs(x - p.x) < 38 && Math.abs(y - p.y) < 38)) {
+                    const shift = [[44,0],[-44,0],[0,44],[0,-44],[44,44],[-44,44],[44,-44],[-44,-44]]
+                        .find(([a,b]) => free(x + a, y + b));
+                    if (shift) {
+                        [dx,dy] = shift;
+                        el.style.translate = `${dx}px ${dy}px`;
+                        el.style.setProperty('--leader-angle', Math.atan2(-dy, -dx) + 'rad');
+                        el.style.setProperty('--leader-length', Math.hypot(dx, dy) + 'px');
+                        el.classList.add('pin-displaced');
+                    }
+                }
+                placed.push({ x: x + dx, y: y + dy });
+            }
+        }
+
+        function bestMapFrame(coords, maxZoom) {
+            syncMapFabStack();
+            const { width, height, top, bottom, side, above } = mapFrameSpace();
+            const gap = 26; // radius of the 34px pin plus space for its outline and badge
+            const bounds = L.latLngBounds(coords);
+            const candidates = [[side, bottom], [0, Math.max(bottom, above)]];
+            let best = null;
+            for (const [right, low] of candidates) {
+                const w = width - right - 2 * gap, h = height - top - low - 2 * gap;
+                if (w < 1 || h < 1) continue;
+                const z = Math.min(maxZoom, S.map.getBoundsZoom(bounds, false, L.point(width - w, height - h)));
+                if (!best || z > best.z || (z === best.z && w * h > best.area)) {
+                    best = { z, area: w * h, opts: { paddingTopLeft: [gap, top + gap],
+                        paddingBottomRight: [right + gap, low + gap], maxZoom, animate: false } };
+                }
+            }
+            return best?.opts;
+        }
+
+        function mapFitOptionsAboveOverlays(maxZoom = 15, coords = null) {
+            if (coords && S.map?.getBoundsZoom && S.map.getContainer) {
+                const fit = bestMapFrame(coords, maxZoom);
+                if (fit) return fit;
+            }
             const base = mapFocusFitOptions();
             const bottom = Math.max(base.paddingBottomRight[1], mapBottomOverlayObstructionPx() + 28);
             let top = base.paddingTopLeft[1];
@@ -12191,9 +12313,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // Нижнє меню ховається/з'являється разом із панеллю запиту — без цього Leaflet
             // рахує підгонку за застарілою висотою карти (живий прохід 2zi: +72 px).
             if (typeof S.map.invalidateSize === 'function') S.map.invalidateSize({ pan: false });
-            const opts = mapFitOptionsAboveOverlays(maxZoom);
+            S._initialRequestFrame = null;
+            const opts = mapFitOptionsAboveOverlays(maxZoom, coords);
             if (coords.length === 1) S.map.fitBounds(singlePointFitBounds(coords[0]), opts);
             else S.map.fitBounds(coords, opts);
+            if (S.map.getBoundsZoom) separateLinkedPins();
             return true;
         }
 
@@ -12216,6 +12340,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         function clearIncomingPickupMarker() {
             if (S._incomingPickupMarker && S.map) S.map.removeLayer(S._incomingPickupMarker);
             S._incomingPickupMarker = null;
+            S._initialRequestFrame = null;
             S._incomingPickupMarkerKey = null;
         }
 
@@ -12244,7 +12369,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 S._incomingPickupMarkerKey = key;
             }
             if (options.focus && S.currentScreen === 'explore') {
-                fitMapCoordsAboveOverlays(info.car ? [info.car, info.pickup] : [info.pickup], 15);
+                const points = info.car ? [info.car, info.pickup] : [info.pickup];
+                fitMapCoordsAboveOverlays(points, info.car ? 19 : 15);
+                if (!S._initialContextFitDone) S._initialRequestFrame = points;
             }
             return true;
         }
@@ -12475,8 +12602,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (isFolderNode(dir)) { closeSheet(); await boardOpenFolder(dirId); return; }
             rememberViewedDirection(safeDirId, dir.title || dir.name || cachedDirectionTitle(safeDirId));
             const orgs = data?.organizers || [];
-            // A failed read cannot turn known current participation into a fresh join; a fresh false wins.
-            const isSub = data?.user_status?.subscribed === true || (typeof data?.user_status?.subscribed !== 'boolean' && (
+            // An active driver belongs to this event even when recruitment is paused. Otherwise trust an explicit membership answer.
+            const drivingThisEvent = S.activeTrip?.viewer_role === 'driver' && safeDirId > 0 &&
+                String(S.activeTrip.direction_id) === String(safeDirId);
+            const isSub = drivingThisEvent || data?.user_status?.subscribed === true || (typeof data?.user_status?.subscribed !== 'boolean' && (
                 (S.subscriptions || []).some(s => String(s.direction_id || s.id) === String(safeDirId)) ||
                 String(S.activeTrip?.direction_id || '') === String(safeDirId) ||
                 (S.pendingMatches || []).some(m => String(m?.direction_id || '') === String(safeDirId))));
@@ -15934,6 +16063,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!nextTrip) return;
             const reqId = currentRequestIdFromTrip(nextTrip);
             if (!reqId) return;
+            const card = S._eventPeople;
+            if (card?.isSub && nextTrip.viewer_role === 'driver' && String(card.dirId) === String(nextTrip.direction_id)
+                && mapTripDockPhase(prevTrip) !== mapTripDockPhase(nextTrip)) updateEventStage(card);
             const sameTrip = prevTrip && currentRequestIdFromTrip(prevTrip) === reqId;
             if (!sameTrip && options.allowNewTrip) {
                 notifyCriticalEvent('crew_formed', reqId);
