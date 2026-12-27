@@ -6048,6 +6048,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         // ─── SUBSCRIPTION BAR ───
         function renderSubBar() {
+            dropStaleSignedUpCard();
             const bar = document.getElementById('sub-bar');
             if (!bar) return;
             const parts = [];
@@ -6221,12 +6222,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         await refreshMap();
                         // Модал «Екіпаж відкрито» прибрано (DM-2026-06-14-008): карта
                         // сама показує статус — власна пінешка (map-pin-mine + пульс) +
-                        // тост + СТАТУС-банер. Фокусуємось саме на своїй машині.
-                        if (S.pickupCoords?.lat && S.pickupCoords?.lng && S.map) {
-                            S.map.flyTo([S.pickupCoords.lat, S.pickupCoords.lng], 16, { duration: 0.8 });
-                        } else {
-                            focusActiveMapContext();
-                        }
+                        // тост + СТАТУС-банер. Одразу видно старт, подію й лінію між ними (власник, 27.12.2026).
+                        showSignedUpCard(dirId);
                         return true;
                     }
                     closeSheet();
@@ -6855,7 +6852,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!sub || String(directionIdForRadar(sub)) !== String(context.dirId || '')) return null;
             if (!_isPassengerRole(sub.role || '')) return null;
             const j = S.journey;
-            if (j && (j.search_held || j.journey_ended)) return null;
+            if (j && j.search_held) return null;
             return ownEventPickupFor(context.dirId);
         }
 
@@ -8934,6 +8931,71 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return true;
         }
 
+        // Власник, 27.12.2026: одразу після підписки коротко в центрі мапи: ким, куди, звідки. Пташка домальовується
+        // сама; дотик до картки згортає її у власний пін: «ось я, ось моя подія».
+        function closeSignedUpCard(fold = false) {
+            const card = document.getElementById('signed-up-card');
+            if (!card) return;
+            card.removeAttribute('id');
+            const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            const then = fold ? card._then : null;
+            const pin = fold && !calm && card.animate ? document.querySelector('#map .map-pin-mine') : null;
+            const a = card.getBoundingClientRect(), b = pin?.getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
+            const seen = b && b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom;
+            if (!seen) { card.remove(); then?.(); return; }   // P123: a pin off the screen — simply close
+            const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
+            card.style.pointerEvents = 'none';
+            const go = card.animate([{ transform: 'translate(-50%,0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), ${dy}px) scale(.08)`, opacity: .2 }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.4)' });
+            go.onfinish = go.oncancel = () => { go.onfinish = go.oncancel = null; card.remove(); then?.(); };
+        }
+        // P123: the card is true only while this very sign-up is: left the event, another role or a trip — it goes.
+        function dropStaleSignedUpCard() {
+            const card = document.getElementById('signed-up-card');
+            if (!card || S._passengerJoinStage) return;
+            const same = d => String(d ?? '') === card.dataset.dir;
+            const holds = (S.subscriptions || []).some(s => same(s?.direction_id ?? s?.id)) || same(S.myCrew?.direction_id);
+            if (!holds || S.activeTrip || card.dataset.role !== (_isDriverRole(S.userRole) ? 'driver' : 'passenger')) closeSignedUpCard();
+        }
+        // Only the own start, the event and the line between them, on the part of the map that nothing covers.
+        function frameSignedUp(dirId) {
+            const coords = [], context = mapContextScoped(), ev = context && String(context.dirId) === String(dirId) ? eventPointForMapContext(context) : null;
+            if (S.pickupCoords) _pushMapCoord(coords, S.pickupCoords.lat, S.pickupCoords.lng);
+            if (ev) _pushMapCoord(coords, ev.lat, ev.lng);
+            S._eventChoiceLine?.getLatLngs?.().forEach(p => _pushMapCoord(coords, p.lat, p.lng));
+            const unique = Array.from(new Map(coords.map(p => [p.join(','), p])).values());
+            S.mapViewHeldByUser = false;
+            if (unique.length) fitMapCoordsAboveOverlays(unique, unique.length > 1 ? 16 : 15);
+        }
+        // then: what opens after the card is touched (for a passenger with drivers around — the list to choose from).
+        function showSignedUpCard(dirId, then = null) {
+            closeSignedUpCard();
+            const host = document.getElementById('screen-explore');
+            if (!host) return;
+            const ctx = mapInviteContext(dirId), dir = ctx.dir || {}, isDriver = _isDriverRole(S.userRole);
+            const when = formatEventDateRange(dir.start_date || dir.date_start || dir.event_date, dir.end_date || dir.date_end);
+            const from = String(S.pickupLabel || '').split(',')[0].trim();
+            const seats = isDriver && S.seats ? uiCount('seats', S.seats) : '';
+            const line = parts => parts.filter(Boolean).map(escapeHtml).join(' · ');
+            const card = document.createElement('div');
+            card.id = 'signed-up-card';
+            card.setAttribute('role', 'status');
+            card.dataset.dir = String(dirId);
+            card.dataset.role = isDriver ? 'driver' : 'passenger';
+            card._then = then;
+            card.style.cssText = `position:absolute;left:50%;top:${mapPopupTopInset() + 8}px;transform:translate(-50%,0);z-index:900;box-sizing:border-box;width:calc(100% - 28px);max-width:460px;padding:22px 84px 22px 22px;cursor:pointer;border-radius:18px;background:var(--bg-card);border:1px solid var(--border);backdrop-filter:blur(14px);box-shadow:0 12px 36px rgba(0,0,0,.35);color:var(--text-primary);`;
+            card.innerHTML = `<div style="font-size:24px;line-height:1.2;font-weight:800;">${isDriver ? '🚗' : '👤'} ${escapeHtml(uiText(isDriver ? 'Їдете водієм' : 'Їдете попутником'))}</div>
+                <div style="margin-top:10px;font-size:18px;line-height:1.3;">${line([ctx.title, when])}</div>
+                ${from || seats ? `<div style="margin-top:6px;font-size:18px;line-height:1.3;color:var(--text-secondary);">${line([from, seats])}</div>` : ''}
+                <button type="button" aria-label="${escapeAttr(uiText('Закрити'))}" style="position:absolute;right:14px;top:50%;margin-top:-30px;width:60px;height:60px;padding:0;border:0;background:none;color:#22c55e;cursor:pointer;">
+                    <svg width="56" height="56" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".28"/><path d="M11 18.5l5 5 9.5-11" pathLength="1" stroke-dasharray="1"/></svg></button>`;
+            card.onclick = () => closeSignedUpCard(true);
+            host.appendChild(card);
+            if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                card.querySelector('path')?.animate?.([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 480, delay: 250, fill: 'backwards', easing: 'ease-out' });
+            }
+            frameSignedUp(dirId);
+        }
+
         async function chooseMapInviteMethod(dirId, auto) {
             const safeDirId = parseInt(dirId) || 0;
             if (!safeDirId) return false;
@@ -8993,7 +9055,12 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // UX-fix #4: «Виберу водія сам» більше не кидає людину на порожню карту —
             // одразу показуємо ранжований список екіпажів (відстань від точки очікування),
             // з якого можна запроситись в один тап. Карта лишається доступною («Закрити»).
-            if (subOk && !autoMatch && !S.activeTrip) { openMapManualSearchPanel(safeDirId); openNearbyCrewsSheet(safeDirId); }
+            if (subOk && !autoMatch && !S.activeTrip) {
+                openMapManualSearchPanel(safeDirId);
+                const drivers = (S.mapCrews || []).some(c => String(c?.direction_id || '') === String(safeDirId) && String(c?.organizer_id || '') !== String(S.userId));
+                showSignedUpCard(safeDirId, drivers ? () => { focusMapByFilter(); openNearbyCrewsSheet(safeDirId); } : null);
+            }
+            if (subOk && autoMatch && !S.activeTrip) showSignedUpCard(safeDirId);
             // UX-fix: автопошук з карти — показуємо компактний банер «Шукаємо…» внизу
             // карти. Без нього людина лишається на порожній карті без зворотного зв'язку
             // (тост зникає за 2 сек, а інформація доступна тільки у вкладці «Поїздки»).
@@ -9381,7 +9448,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const stages = eventStageDefs(), stage = stages[key] || stages.member;
             const label = stage.plain ? stage.text() : `${uiFmt('Крок {n} з {total}', { n: stage.n, total: 5 })} · ${stage.text()}`;
             const bar = [1, 2, 3, 4, 5].map(n => `<i${n <= stage.n ? ' class="on"' : ''}></i>`).join('');
-            const number = stage.plain ? '' : `<span data-manual-progress-number style="flex-shrink:0;font-size:11px;opacity:.75;">${stage.n}/5</span>`;
+            const number = stage.plain || copy != null ? '' : `<span data-manual-progress-number style="flex-shrink:0;font-size:11px;opacity:.75;">${stage.n}/5</span>`;
             return `<span data-manual-search-progress="${safeDirId}" data-manual-stage-for="${safeDirId}" data-event-stage="${key}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}" style="flex:1;min-width:0;display:block;">
                 <span data-search-copy="true" style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${copy != null ? escapeHtml(copy) : `${escapeHtml(uiText('Вручну'))}${extra}`}</span>${number}</span>
                 <span class="event-stage-bar" aria-hidden="true" style="margin-top:4px;">${bar}</span>
@@ -12225,7 +12292,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         // Use the visible map rectangle. Keep either the width above the controls or the height beside them.
         function mapFrameSpace() {
             const map = S.map, rect = map.getContainer().getBoundingClientRect();
-            const top = mapPopupTopInset();
+            const card = document.getElementById('signed-up-card')?.getBoundingClientRect();
+            const top = Math.max(mapPopupTopInset(), card ? Math.ceil(card.bottom - rect.top) : 0);
             const bottom = mapBottomOverlayObstructionPx();
             const stack = document.querySelector('.map-fab-stack');
             const fab = stack?.getBoundingClientRect();
@@ -19066,7 +19134,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         function eventChoiceStart(context = mapContextScoped()) {
             if (context?.kind !== 'subscription' || S.activeTrip || S.subscriptionSearchHeld || !S.userId) return null;
             const sub = activeSubscriptionForRadar();
-            if (directionIdForRadar(sub) !== context.dirId || S.journey?.search_held || S.journey?.journey_ended) return null;
+            if (directionIdForRadar(sub) !== context.dirId || S.journey?.search_held) return null;
             if (!_isDriverRole(sub?.role)) return passiveOwnWaitingPoint(context);
             // Only my published car start. A request, a different crew or live GPS cannot supply it.
             const car = (S.mapCrews || []).find(c =>
