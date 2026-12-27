@@ -1415,7 +1415,9 @@
     "Ви ділитеся місцеперебуванням з екіпажем": "ui.1229",
     "Ви більше не ділитеся місцеперебуванням у цій поїздці": "ui.1230",
     "🏁 Завершити подорож": "ui.1231",
-    "Авто зникне з карти · ви вийдете з події": "ui.1232"
+    "Авто зникне з карти · ви вийдете з події": "ui.1232",
+    "Їдете водієм": "ui.1233",
+    "Їдете попутником": "ui.1234"
 };
     const messages = {
     "uk": {
@@ -2662,7 +2664,9 @@
         "ui.1229": "Ви ділитеся місцеперебуванням з екіпажем",
         "ui.1230": "Ви більше не ділитеся місцеперебуванням у цій поїздці",
         "ui.1231": "🏁 Завершити подорож",
-        "ui.1232": "Авто зникне з карти · ви вийдете з події"
+        "ui.1232": "Авто зникне з карти · ви вийдете з події",
+        "ui.1233": "Їдете водієм",
+        "ui.1234": "Їдете попутником"
     },
     "ru": {
         "ui.001": "Карта",
@@ -3908,7 +3912,9 @@
         "ui.1229": "Вы делитесь местоположением с экипажем",
         "ui.1230": "Вы больше не делитесь местоположением в этой поездке",
         "ui.1231": "🏁 Завершить путешествие",
-        "ui.1232": "Авто исчезнет с карты · вы выйдете из события"
+        "ui.1232": "Авто исчезнет с карты · вы выйдете из события",
+        "ui.1233": "Вы едете водителем",
+        "ui.1234": "Вы едете попутчиком"
     },
     "pl": {
         "ui.001": "Mapa",
@@ -5154,7 +5160,9 @@
         "ui.1229": "Udostępniasz lokalizację załodze",
         "ui.1230": "Już nie udostępniasz lokalizacji w tym przejeździe",
         "ui.1231": "🏁 Zakończ podróż",
-        "ui.1232": "Auto zniknie z mapy · opuścisz wydarzenie"
+        "ui.1232": "Auto zniknie z mapy · opuścisz wydarzenie",
+        "ui.1233": "Jedziesz jako kierowca",
+        "ui.1234": "Jedziesz jako pasażer"
     },
     "en": {
         "ui.001": "Map",
@@ -6400,7 +6408,9 @@
         "ui.1229": "You’re sharing your location with the crew",
         "ui.1230": "You’re no longer sharing your location on this trip",
         "ui.1231": "🏁 End journey",
-        "ui.1232": "The car will leave the map · you will leave the event"
+        "ui.1232": "The car will leave the map · you will leave the event",
+        "ui.1233": "You are driving",
+        "ui.1234": "You are riding along"
     }
 };
     let activeLanguage = "uk";
