@@ -1436,7 +1436,7 @@
         }
         .join-context .join-event { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .join-context .join-role { margin-left: auto; flex: none; font-size: 12px; }
-        #map-picker-context:empty, .map-picker-top:focus-within #map-picker-context { display: none; }
+        #map-picker-context:empty, .map-picker-top:focus-within #map-picker-context, .map-picker-top:has(.map-picker-result[data-lat]) #map-picker-context { display: none; }
         #map-picker-context .join-context {
             padding: 6px 10px; border-radius: 12px; background: rgba(15,23,42,.92); color: #e2e8f0;
         }
@@ -2176,6 +2176,7 @@
             white-space: nowrap;
         }
 
+        .signed-up-banner #sub-bar .map-scope-btn { opacity: 0; pointer-events: none; }
         .map-scope-btn.scope-sub {
             border-color: var(--accent);
             color: var(--accent);
@@ -5031,7 +5032,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (S.activeTrip) lastKnownTripForRating = { ...S.activeTrip };
             S._finishedTripView = !S.activeTrip && !!(previousTrip || S._finishedTripView);
             S.pendingMatches = resolvePendingMatchesPayload(data);
-            S.proposedMatch = (S.activeTrip || S.pendingMatches.length) ? null : (data.proposed_match || null);
+            S.proposedMatch = (data.proposed_match?.role === 'passenger' ? S.activeTrip?.status === 'pickup' : (S.activeTrip || S.pendingMatches.length)) ? null : (data.proposed_match || null);
             if (!S.proposedMatch) closeMapResultPanelIfNoProposedMatch();
             const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`);
             if (readId !== acceptedHydrateRead || viewerId !== S.userId) { hideSkeleton(); return; }
@@ -5119,7 +5120,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     if (S.activeTrip) lastKnownTripForRating = { ...S.activeTrip };
                     S._finishedTripView = !S.activeTrip && !!(previousTrip || S._finishedTripView);
                     S.pendingMatches = resolvePendingMatchesPayload(data);
-                    S.proposedMatch = (S.activeTrip || S.pendingMatches.length) ? null : (data.proposed_match || null);
+                    S.proposedMatch = (data.proposed_match?.role === 'passenger' ? S.activeTrip?.status === 'pickup' : (S.activeTrip || S.pendingMatches.length)) ? null : (data.proposed_match || null);
                     suppressManualSearchProposedMatch();
                     if (!S.proposedMatch) closeMapResultPanelIfNoProposedMatch();
                     // Completed trip is a terminal event for this social outing.
@@ -5935,7 +5936,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
         async function inviteProposedFromMapQueue(partnerId, dirId) {
             await inviteProposedMatch(partnerId, dirId);
-            closeSheet();
+            if (_isDriverRole(S.userRole)) closeSheet();   // the passenger's request closes its own sheet; the question about the point stays open
         }
 
         async function declineProposedFromMapQueue(partnerId, dirId) {
@@ -5976,7 +5977,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         </div>
                     </div>
                     <div style="display:flex;gap:8px;">
-                        <button class="btn btn-primary" onclick="inviteProposedFromMapQueue(${partnerId}, ${dirId})">${uiText('✓ Запросити')}</button>
+                        <button class="btn btn-primary" onclick="inviteProposedFromMapQueue(${partnerId}, ${dirId})">${uiText(_isDriverRole(S.userRole) ? '✓ Запросити' : '✓ Запроситись')}</button>
                         <button class="btn btn-secondary" onclick="declineProposedFromMapQueue(${partnerId}, ${dirId})">${uiText('✕ Пропустити')}</button>
                     </div>
                 </div>`;
@@ -6222,8 +6223,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         await refreshMap();
                         // Модал «Екіпаж відкрито» прибрано (DM-2026-06-14-008): карта
                         // сама показує статус — власна пінешка (map-pin-mine + пульс) +
-                        // тост + СТАТУС-банер. Одразу видно старт, подію й лінію між ними (власник, 27.12.2026).
-                        showSignedUpCard(dirId);
+                        // Одразу видно старт, подію, лінію між ними й найближчих людей (власник, 27–28.12.2026).
+                        try { showSignedUpCard(dirId); } catch (e) { console.warn('banner', e); }   // a picture never stops the deal
+                        if (!frameJoinedEvent(dirId) && !document.getElementById('signed-up-card')) focusActiveMapContext();
                         return true;
                     }
                     closeSheet();
@@ -6816,6 +6818,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             renderNewsStrip();
             maybeInitialContextFit();
             refreshOpenNearbyCrewsSheet();
+            refreshPickDriverStrip();
             // Fresh map capacity must replace an already-visible auto-search
             // choice, but a late refresh may never overwrite a newer manual,
             // outgoing or handshake surface created by another async flow.
@@ -7757,7 +7760,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const confirmed = await confirmOutgoingSwitchIfNeeded(orgId, dirId);
             if (!confirmed) return;
             // D200 Q3: the request confirms exactly the points the person SEES; nothing old is persisted silently here.
-            const shownPoints = visibleJoinPoints(dirId) || confirmedJoinPoints(dirId);
+            let shownPoints = visibleJoinPoints(dirId) || confirmedJoinPoints(dirId);
+            if (!shownPoints?.pickup || !shownPoints.points_fp) shownPoints = await fetchJoinPoints(dirId);
             if (!shownPoints?.pickup || !shownPoints.points_fp) { await openJoinPointsConfirmSheet(orgId, dirId, opts); return false; }
             const fromMap = opts?.source === 'map' || !!opts?.keepMapContext || (!!opts?.closeSheetOnSuccess && S.currentScreen === 'explore');
             if (!beginOp('request_join')) return;
@@ -8931,24 +8935,222 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return true;
         }
 
-        // Власник, 27.12.2026: одразу після підписки коротко в центрі мапи: ким, куди, звідки. Пташка домальовується
-        // сама; дотик до картки згортає її у власний пін: «ось я, ось моя подія».
+        // Owner 27–28.12.2026: right after signing up one picture in the middle of the map says what has just happened: from where, to where and who is
+        // already there. The map takes its position ONCE, softly, under the banner and with the nearest people in it, so nothing jumps later. The banner
+        // leaves by itself (any touch makes it sooner) and folds into the pin of the nearest person: through that pin one can reach them.
+        // Everything is drawn on the phone from what is already loaded: no request is made for it.
+        const signedUpCalm = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const otherDriversOnMap = dirId => (S.mapCrews || []).filter(c => String(c?.direction_id || '') === String(dirId) && String(c?.organizer_id || '') !== String(S.userId)
+            && (c?.seats_free ?? c?.free_seats ?? c?.available_seats ?? 1) > 0);
+        function signedUpPeople(dirId) {
+            const own = S.pickupCoords;
+            if (!Number.isFinite(Number(own?.lat)) || !Number.isFinite(Number(own?.lng))) return [];
+            const people = _isDriverRole(S.userRole)
+                ? (S.mapPassengers || []).filter(p => String(p?.direction_id ?? dirId) === String(dirId) && String(p?.user_id ?? '') !== String(S.userId))
+                : otherDriversOnMap(dirId);
+            return people.filter(p => Number(p?.lat) && Number(p?.lng)).map(p => ({ lat: Number(p.lat), lng: Number(p.lng), km: _geoDistKm(own.lat, own.lng, p.lat, p.lng) }))
+                .sort((a, b) => a.km - b.km);
+        }
+        // The own start, the event, the line between them and up to three nearest people; one far car does not shrink the picture for all.
+        function frameSignedUp(dirId) {
+            const coords = [], context = mapContextScoped(), ev = context && String(context.dirId) === String(dirId) ? eventPointForMapContext(context) : null;
+            if (S.pickupCoords) _pushMapCoord(coords, S.pickupCoords.lat, S.pickupCoords.lng);
+            if (ev) _pushMapCoord(coords, ev.lat, ev.lng);
+            S._eventChoiceLine?.getLatLngs?.().forEach(p => _pushMapCoord(coords, p.lat, p.lng));
+            const people = signedUpPeople(dirId);
+            people.filter((p, i) => i < 3 && p.km <= Math.max(people[0].km * 1.5, 25)).forEach(p => _pushMapCoord(coords, p.lat, p.lng));
+            const unique = Array.from(new Map(coords.map(p => [p.join(','), p])).values());
+            const key = JSON.stringify([dirId, unique.map(p => p.join(',')).sort()]);
+            S.mapViewHeldByUser = false;
+            if (!unique.length || (S._signedUpFrame?.key === key && Date.now() - S._signedUpFrame.at < 6000)) return;
+            S._signedUpFrame = { key, at: Date.now() };
+            S.map.stop();
+            fitMapCoordsAboveOverlays(unique, unique.length > 1 ? 19 : 15, true);
+        }
+        function signedUpPin(dirId) {
+            const near = signedUpPeople(dirId)[0], root = document.getElementById('map');
+            const marker = near && (S.mapMarkers || []).find(m => { const p = m.getLatLng?.(); return p && Math.abs(p.lat - near.lat) < 1e-5 && Math.abs(p.lng - near.lng) < 1e-5; });
+            const el = marker?.getElement?.()?.querySelector('.map-pin') || root.querySelector('.map-pin-mine');
+            const b = el?.getBoundingClientRect(), m = root.getBoundingClientRect();
+            return { el, near: !!near, seen: !!b && b.width > 0 && b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom };
+        }
+        function pulseMapPin(el) {
+            const host = document.getElementById('screen-explore');
+            if (!el?.isConnected || !host || !el.animate || signedUpCalm()) return;
+            const b = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+            el.animate([{ scale: 1 }, { scale: 1.4 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+            for (let i = 0; i < 3; i++) {
+                const ring = document.createElement('div');
+                ring.style.cssText = `position:absolute;left:${b.left - h.left}px;top:${b.top - h.top}px;width:${b.width}px;height:${b.height}px;border-radius:50%;border:3px solid #a3e635;box-sizing:border-box;pointer-events:none;z-index:897;opacity:0;`;
+                host.appendChild(ring);
+                const go = ring.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(2.7)', opacity: 0 }], { duration: 1100, delay: i * 420, easing: 'ease-out' });
+                go.onfinish = go.oncancel = () => ring.remove();
+            }
+        }
+        // The small living tit: 32 ready frames in one picture (88 KB, once, kept by the phone). Owner 28.12: it never says a word. Like a cat, it simply
+        // sits where the next step is, and then hides behind «Ви в події». Whoever has done that step twice is not bothered with it any more.
+        // No picture, a saved traffic or a calm mode: everything works without it. It asks the server nothing.
+        if (typeof Image === 'function' && !signedUpCalm() && !navigator.connection?.saveData) setTimeout(() => { S._birdImage = new Image(); S._birdImage.src = 'bird.webp'; }, 3000);
+        const titHome = () => {
+            const el = document.querySelector('#sub-bar [data-map-scope-toggle]'), b = el?.getBoundingClientRect();
+            return b && b.width > 20 && b.left > -b.width / 2 && b.left + b.width / 2 < innerWidth ? { x: b.left + b.width / 2, y: b.top - 14, top: b.top + 1, el } : null;
+        };
+        function revealMapScope() {
+            if (document.getElementById('signed-up-card')) return;            // whoever calls: never while the banner itself speaks
+            const held = document.body.classList.contains('signed-up-banner'), el = titHome()?.el;
+            document.body.classList.remove('signed-up-banner');
+            if (held && el?.animate && !signedUpCalm()) el.animate([{ scale: .7, opacity: 0 }, { scale: 1.12, opacity: 1 }, { scale: 1, opacity: 1 }], { duration: 420, easing: 'ease-out' });
+        }
+        // One bird at a time. go(point, how): 'sit' lands and waits, 'pass' only shows the place, 'home' hides behind the label, 'away' leaves the screen.
+        function releaseTit(fromHome = false) {
+            if (S._tit || !S._birdImage?.complete || !S._birdImage.naturalWidth || signedUpCalm()) return null;
+            const el = document.createElement('div'), home = fromHome ? titHome() : null;
+            el.id = 'living-tit';
+            el.setAttribute('aria-hidden', 'true');
+            el.style.cssText = `position:fixed;left:0;top:0;width:120px;height:120px;z-index:9000;pointer-events:none;will-change:transform;background:url(${S._birdImage.src}) 0 0/960px 480px no-repeat;`;
+            const sits = [[16, 240], [17, 420], [18, 320], [19, 90], [18, 360], [20, 560], [17, 300], [22, 170], [23, 160], [24, 130], [23, 150], [24, 180], [21, 460]], loop = sits.reduce((n, x) => n + x[1], 0);
+            let x = home ? home.x : -70, y = home ? home.y + 46 : 120, turn = 1, clip = home ? home.top : null, leg = null;
+            const put = n => {
+                el.style.transform = `translate3d(${x - 60}px,${y - 60}px,0) scaleX(${turn})`;
+                el.style.backgroundPosition = `${-(n % 8) * 120}px ${-Math.floor(n / 8) * 120}px`;
+                el.style.clipPath = clip === null ? '' : `inset(-20px -20px ${Math.max(0, y + 60 - clip)}px -20px)`;   // behind the label
+            };
+            const start = (how, to, ms, bow, then) => {
+                const seated = leg?.how === 'rest';
+                leg = { how, at: performance.now(), ms, from: { x, y }, to, bow, then, seated };
+                if (how !== 'rest' && how !== 'dive' && how !== 'rise' && Math.abs(to.x - x) > 6) turn = to.x > x ? 1 : -1;
+            };
+            const tit = {
+                go(to, how = 'sit', then = null) {
+                    const far = Math.hypot(to.x - x, to.y - y);
+                    const fly = () => start(how, to, Math.max(620, Math.min(1150, 420 + far * 1.5)), how === 'away' ? 20 : 26 + far * .06, then);
+                    if (clip !== null && leg === null) start('rise', { x, y: y - 46 }, 240, 0, () => { clip = null; fly(); }); else { clip = null; fly(); }
+                },
+                away() { this.go({ x: innerWidth + 90, y: Math.max(-60, y - 190) }, 'away'); },
+                home() {
+                    if (!el.isConnected) return;                                 // an old bird must not touch the banner of a new one
+                    const h = titHome();
+                    if (!h) { revealMapScope(); this.away(); return; }
+                    setTimeout(revealMapScope, 380);
+                    this.go({ x: h.x, y: h.y }, 'sit', () => setTimeout(() => { if (!el.isConnected) return; clip = h.top; start('dive', { x, y: y + 50 }, 260, 0, () => tit.end()); }, 420));
+                },
+                end() { el.remove(); tit.guest = false; if (S._tit === tit) S._tit = null; },
+            };
+            const step = now => {
+                if (!el.isConnected) return;
+                try {
+                    if (leg) {
+                        const l = leg, t = now - l.at, g = Math.min(1, Math.max(0, t / l.ms)), left = l.ms * (1 - g);
+                        if (l.how === 'rest') { let r = t % loop, i = 0; while (r > sits[i][1]) r -= sits[i++][1]; put(sits[i][0]); if (t > 9000 && !document.getElementById('signed-up-card')) tit.home(); }   // never forgotten on the screen
+                        
+                        else if (l.how === 'dive' || l.how === 'rise') { y = l.from.y + (l.to.y - l.from.y) * g * g; put(l.how === 'dive' ? 20 : 17); }
+                        else if (l.seated && t < 90) put(26);
+                        else {
+                            const s = l.how === 'sit' ? 1 - (1 - g) ** 1.7 : l.how === 'pass' ? g * g * (3 - 2 * g) : g ** 1.25;
+                            x = l.from.x + (l.to.x - l.from.x) * s; y = l.from.y + (l.to.y - l.from.y) * s - Math.sin(Math.PI * s) * l.bow;
+                            put(l.how === 'sit' && left < 270 ? 10 + Math.min(5, Math.floor((270 - left) / 45)) : l.seated && t < 240 ? 27 + Math.floor((t - 90) / 51) : Math.floor(now / 9.5) % 10);
+                        }
+                        if (g >= 1 && l.how !== 'rest') {
+                            if (l.how === 'away') { tit.end(); return; }
+                            if (l.how === 'sit') start('rest', { x, y }, 1e9, 0, null);
+                            l.then?.();
+                        }
+                    }
+                } catch (e) { tit.end(); revealMapScope(); return; }
+                requestAnimationFrame(step);
+            };
+            document.body.appendChild(el);
+            S._tit = tit;
+            put(17);
+            requestAnimationFrame(step);
+            return tit;
+        }
+        // Where the next step is. Nothing is guessed: no step that is clear means no bird. Never for a driver on the road, never over an open sheet.
+        const titSeat = el => { const b = el?.getBoundingClientRect(); return b && b.width && b.top > 70 && b.bottom < innerHeight && b.left >= 0 && b.right <= innerWidth ? { x: b.left + b.width * (b.width > 90 ? .62 : .5) + (b.width > 90 ? 0 : 8), y: b.top - 14 } : null; };
+        function titNextStep() {
+            if (document.hidden || S.currentScreen !== 'explore' || isSheetOpen() || document.getElementById('signed-up-card') || document.getElementById('map-picker')?.style.display === 'block'
+                || document.querySelector('.modal.open, #modal.open') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return null;
+            const answer = document.querySelector('#handshake-panel.open .btn-primary, #handshake-panel.open button[onclick*="ccept"]');
+            if (answer) return { key: 'answer', el: answer, always: true };
+            if (S.activeTrip || hasHandshakeActionSurface()) return null;
+            const ask = document.querySelector('.leaflet-popup button[onclick*="requestJoin("], .leaflet-popup button[onclick*="nvite"]');
+            if (ask) return { key: 'ask', el: ask };
+            const context = mapContextScoped();
+            if (!context || document.querySelector('.leaflet-popup')) return null;
+            const pin = signedUpPin(context.dirId);
+            if (pin.near) return pin.seen ? { key: 'pin', el: pin.el, pulse: true } : null;
+            return titHome() ? { key: 'scope', el: null } : null;                // nobody yet: only looks out from behind «Ви в події»
+        }
+        const titKnown = () => { try { return JSON.parse(localStorage.getItem('wt_tit_known') || '{}') || {}; } catch (e) { return {}; } };
+        function watchForTit() {
+            let touched = Date.now(), trip = null;
+            const shown = {};
+            document.addEventListener('pointerdown', e => {
+                touched = Date.now();
+                if (S._tit?.guest) { S._tit.guest = false; S._tit.home(); }
+                const t = e.target, key = t.closest?.('[data-map-scope-toggle]') ? 'scope' : t.closest?.('.map-pin-crew:not(.map-pin-mine), .map-pin-passenger') ? 'pin'
+                    : t.closest?.('.leaflet-popup button[onclick*="requestJoin("], .leaflet-popup button[onclick*="nvite"]') ? 'ask' : t.closest?.('#handshake-panel .btn-primary, #handshake-panel button[onclick*="ccept"]') ? 'answer' : null;
+                if (key) try { const known = titKnown(); known[key] = (known[key] || 0) + 1; localStorage.setItem('wt_tit_known', JSON.stringify(known)); } catch (x) { /* a private window: it only forgets */ }
+            }, true);
+            const visit = (seat, stay, pulse) => {
+                const tit = releaseTit(true);
+                if (!tit) return false;
+                tit.guest = true;
+                tit.go(seat, 'sit', () => { if (pulse) pulseMapPin(pulse); setTimeout(() => { if (tit.guest) { tit.guest = false; tit.home(); } }, stay); });
+                return true;
+            };
+            setInterval(() => {
+                try {
+                    // Two people have just agreed: the bird sits on the shared card for a moment. Not when the page is only being opened.
+                    const now = S.activeTrip ? String(S.activeTrip.status || 'active') : '';
+                    const agreed = trip === '' && now === 'active';
+                    trip = S.userId && S.startDirectionHandled !== false ? now : null;
+                    if (S._tit || document.hidden) return;
+                    if (agreed) { const seat = titSeat(document.querySelector('#map-trip-dock')); if (seat && !isSheetOpen()) visit(seat, 2600, null); return; }
+                    const next = titNextStep(), calm = Date.now() - touched;
+                    if (!next) return;
+                    const times = titKnown()[next.key] || 0, wait = next.always ? (times < 2 ? 5000 : 20000) : times < 2 ? 9000 : Infinity;
+                    if (calm < wait || (shown[next.key] || 0) >= 2 || Date.now() - (shown.at || 0) < 40000) return;
+                    const seat = next.key === 'scope' ? titHome() : titSeat(next.el);
+                    if (seat && visit({ x: seat.x, y: seat.y }, 4200, next.pulse ? next.el : null)) { shown[next.key] = (shown[next.key] || 0) + 1; shown.at = Date.now(); }
+                } catch (e) { /* a guest never breaks the house */ }
+            }, 1500);
+        }
+        if (typeof window === 'object' && typeof document === 'object' && document.addEventListener && document.body) setTimeout(() => { try { watchForTit(); } catch (e) { /* no bird */ } }, 3000);
         function closeSignedUpCard(fold = false) {
             const card = document.getElementById('signed-up-card');
             if (!card) return;
             card.removeAttribute('id');
-            const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-            const then = fold ? card._then : null;
-            const pin = fold && !calm && card.animate ? document.querySelector('#map .map-pin-mine') : null;
-            const a = card.getBoundingClientRect(), b = pin?.getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
-            const seen = b && b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom;
-            if (!seen) { card.remove(); then?.(); return; }   // P123: a pin off the screen — simply close
+            const dirId = card.dataset.dir, veil = document.getElementById('signed-up-veil');
+            veil?.removeAttribute('id');
+            const gone = (node, frames, ms, then) => {
+                if (!node) return;
+                node.style.pointerEvents = 'none';
+                if (!node.animate || signedUpCalm()) { node.remove(); then?.(); return; }
+                const go = node.animate(frames, { duration: ms, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+                go.onfinish = go.oncancel = () => { go.onfinish = go.oncancel = null; node.remove(); then?.(); };
+            };
+            gone(veil, [{ opacity: 1 }, { opacity: 0 }], 380);
+            let pin = fold ? signedUpPin(dirId) : null;
+            // Somebody came while the banner was read and stands outside: softly show them too, unless the person has moved the map.
+            if (pin && !pin.seen && !S.mapViewHeldByUser) {
+                S.map.once('moveend', () => { const now = signedUpPin(dirId); if (now.seen) pulseMapPin(now.el); });
+                frameSignedUp(dirId);
+                pin = null;
+            }
+            // The bird shows the person, then hides behind «Ви в події», and that is when the label comes.
+            const tit = card._tit;
+            if (tit && S._tit === tit) {
+                const p = pin?.seen ? pin.el.getBoundingClientRect() : null;
+                if (fold && p) tit.go({ x: p.left + p.width / 2 + 8, y: p.top - 14 }, 'sit', () => setTimeout(() => tit.home(), 1500)); else tit.home();
+                setTimeout(revealMapScope, 6000);
+            } else revealMapScope();
+            if (!pin?.seen) { gone(card, [{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.94)', opacity: 0 }], 240); return; }
+            const a = card.getBoundingClientRect(), b = pin.el.getBoundingClientRect();
             const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
-            card.style.pointerEvents = 'none';
-            const go = card.animate([{ transform: 'translate(-50%,0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), ${dy}px) scale(.08)`, opacity: .2 }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.4)' });
-            go.onfinish = go.oncancel = () => { go.onfinish = go.oncancel = null; card.remove(); then?.(); };
+            gone(card, [{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.08)`, opacity: .15 }], 460, () => pulseMapPin(signedUpPin(dirId).el));
         }
-        // P123: the card is true only while this very sign-up is: left the event, another role or a trip — it goes.
+        // P123: the banner is true only while this very sign-up is: left the event, another role or a trip — it goes.
         function dropStaleSignedUpCard() {
             const card = document.getElementById('signed-up-card');
             if (!card || S._passengerJoinStage) return;
@@ -8956,46 +9158,52 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const holds = (S.subscriptions || []).some(s => same(s?.direction_id ?? s?.id)) || same(S.myCrew?.direction_id);
             if (!holds || S.activeTrip || card.dataset.role !== (_isDriverRole(S.userRole) ? 'driver' : 'passenger')) closeSignedUpCard();
         }
-        // Only the own start, the event and the line between them, on the part of the map that nothing covers.
-        const otherDriversOnMap = dirId => (S.mapCrews || []).filter(c => String(c?.direction_id || '') === String(dirId) && String(c?.organizer_id || '') !== String(S.userId));
-        function frameSignedUp(dirId, withDrivers = false) {
-            const coords = [], context = mapContextScoped(), ev = context && String(context.dirId) === String(dirId) ? eventPointForMapContext(context) : null;
-            if (S.pickupCoords) _pushMapCoord(coords, S.pickupCoords.lat, S.pickupCoords.lng);
-            if (ev) _pushMapCoord(coords, ev.lat, ev.lng);
-            S._eventChoiceLine?.getLatLngs?.().forEach(p => _pushMapCoord(coords, p.lat, p.lng));
-            if (withDrivers) otherDriversOnMap(dirId).forEach(c => _pushMapCoord(coords, c.lat, c.lng));
-            const unique = Array.from(new Map(coords.map(p => [p.join(','), p])).values());
-            S.mapViewHeldByUser = false;
-            if (unique.length) fitMapCoordsAboveOverlays(unique, unique.length > 1 ? 16 : 15);
-        }
-        // then: what opens after the card is touched (for a passenger with drivers around — the list to choose from).
-        function showSignedUpCard(dirId, then = null) {
+        function showSignedUpCard(dirId) {
             closeSignedUpCard();
             const host = document.getElementById('screen-explore');
-            if (!host) return;
-            const ctx = mapInviteContext(dirId), dir = ctx.dir || {}, isDriver = _isDriverRole(S.userRole);
+            if (!host || !S.map) return;
+            const ctx = mapInviteContext(dirId), dir = ctx.dir || {}, isDriver = _isDriverRole(S.userRole), people = signedUpPeople(dirId);
             const when = formatEventDateRange(dir.start_date || dir.date_start || dir.event_date, dir.end_date || dir.date_end);
-            const from = String(S.pickupLabel || '').split(',')[0].trim();
+            const from = String(S.pickupLabel || '').split(',')[0].trim().replace(/^[-\d.\s]+$/, '');   // bare coordinates tell nothing
             const seats = isDriver && S.seats ? uiCount('seats', S.seats) : '';
-            const line = parts => parts.filter(Boolean).map(escapeHtml).join(' · ');
-            const card = document.createElement('div');
+            const who = people.length ? uiFmt(isDriver ? 'Попутників на мапі: {n}' : 'Водіїв на мапі: {n}', { n: people.length }) : uiText(isDriver ? 'Попутників ще немає. Вас уже видно' : 'Водіїв ще немає. Вас уже видно');
+            const near = people.length ? uiFmt('найближчий {d}', { d: _fmtDistKm(people[0].km) }) : '';
+            const place = (icon, text) => `<span style="min-width:0;overflow-wrap:anywhere;">${icon} ${escapeHtml(text)}</span>`;
+            const veil = document.createElement('div'), card = document.createElement('div');
+            veil.id = 'signed-up-veil';
+            veil.style.cssText = 'position:absolute;inset:0;z-index:898;background:rgba(8,12,20,.42);';
             card.id = 'signed-up-card';
             card.setAttribute('role', 'status');
             card.dataset.dir = String(dirId);
             card.dataset.role = isDriver ? 'driver' : 'passenger';
-            card._then = then;
-            card.style.cssText = `position:absolute;left:50%;top:${mapPopupTopInset() + 8}px;transform:translate(-50%,0);z-index:900;box-sizing:border-box;width:calc(100% - 28px);max-width:460px;padding:22px 84px 22px 22px;cursor:pointer;border-radius:18px;background:var(--bg-card);border:1px solid var(--border);backdrop-filter:blur(14px);box-shadow:0 12px 36px rgba(0,0,0,.35);color:var(--text-primary);`;
-            card.innerHTML = `<div style="font-size:24px;line-height:1.2;font-weight:800;">${isDriver ? '🚗' : '👤'} ${escapeHtml(uiText(isDriver ? 'Їдете водієм' : 'Їдете попутником'))}</div>
-                <div style="margin-top:10px;font-size:18px;line-height:1.3;">${line([ctx.title, when])}</div>
-                ${from || seats ? `<div style="margin-top:6px;font-size:18px;line-height:1.3;color:var(--text-secondary);">${line([from, seats])}</div>` : ''}
-                <button type="button" aria-label="${escapeAttr(uiText('Закрити'))}" style="position:absolute;right:14px;top:50%;margin-top:-30px;width:60px;height:60px;padding:0;border:0;background:none;color:#22c55e;cursor:pointer;">
-                    <svg width="56" height="56" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".28"/><path d="M11 18.5l5 5 9.5-11" pathLength="1" stroke-dasharray="1"/></svg></button>`;
-            card.onclick = () => closeSignedUpCard(true);
-            host.appendChild(card);
-            if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-                card.querySelector('path')?.animate?.([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 480, delay: 250, fill: 'backwards', easing: 'ease-out' });
-            }
+            card.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;box-sizing:border-box;width:calc(100% - 44px);max-width:380px;padding:24px 20px 18px;text-align:center;cursor:pointer;border-radius:24px;background:var(--bg-card);border:1px solid var(--border);backdrop-filter:blur(16px);box-shadow:0 18px 50px rgba(0,0,0,.5);color:var(--text-primary);';
+            card.innerHTML = `<svg width="62" height="62" viewBox="0 0 36 36" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="overflow:visible;"><circle cx="18" cy="18" r="15" pathLength="1" stroke-dasharray="1" transform="rotate(-90 18 18)" opacity=".4"/><path d="M11 18.5l5 5 9.5-11" pathLength="1" stroke-dasharray="1"/></svg>
+                <div style="margin-top:8px;font-size:26px;line-height:1.15;font-weight:800;">${escapeHtml(uiText(isDriver ? 'Авто на мапі' : 'Ви на мапі'))}</div>
+                <div style="margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;line-height:1.25;font-weight:700;">${from ? place(isDriver ? '🚗' : '👤', from) + '<i style="flex:0 1 46px;min-width:22px;border-top:3px dashed #8b5cf6;"></i>' : ''}${place('🎯', ctx.title || '')}</div>
+                <div style="margin-top:6px;font-size:15px;color:var(--text-secondary);">${[when, seats].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+                <div style="margin-top:16px;padding:11px 12px;border-radius:14px;background:rgba(163,230,53,.10);font-size:15px;line-height:1.3;font-weight:600;">${people.length ? (isDriver ? '👤 ' : '🚗 ') : ''}${escapeHtml(who)}${near ? `<div style="margin-top:2px;font-size:14px;font-weight:500;color:var(--text-secondary);">${escapeHtml(near)}</div>` : ''}</div>`;
+            veil.onpointerdown = card.onclick = () => closeSignedUpCard(true);
+            host.append(veil, card);
             frameSignedUp(dirId);
+            document.body.classList.add('signed-up-banner');         // «Ви в події» would say the same words twice: it comes after the banner
+            try {
+                S._tit?.end();
+                const c = card.getBoundingClientRect(), tit = card._tit = releaseTit();
+                tit?.go({ x: c.left + c.width * .76, y: c.top - 14 }, 'sit', () => { if (card.isConnected && card.id) card.animate?.([{ transform: 'translate(-50%,-50%)' }, { transform: 'translate(-50%,calc(-50% + 4px))' }, { transform: 'translate(-50%,-50%)' }], { duration: 260, easing: 'ease-out' }); });
+            } catch (e) { card._tit = null; }
+            if (card.animate && !signedUpCalm()) {
+                const late = card._tit ? 760 : 160, draw = (css, duration, delay) => card.querySelector(css).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration, delay, fill: 'backwards', easing: 'ease-out' });
+                veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+                card.animate([{ transform: 'translate(-50%,-50%) scale(.9)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+                draw('circle', 420, late);
+                draw('path', 340, late + 300);
+                card.querySelector('svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 300, delay: late + 620, easing: 'ease-in-out' });
+            }
+            const leave = () => {
+                if (document.getElementById('signed-up-card') !== card) return;
+                if (document.hidden) setTimeout(leave, 1000); else closeSignedUpCard(true);   // nobody looks: wait for the eyes
+            };
+            setTimeout(leave, 4800);
         }
 
         async function chooseMapInviteMethod(dirId, auto) {
@@ -9059,9 +9267,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // з якого можна запроситись в один тап. Карта лишається доступною («Закрити»).
             if (subOk && !autoMatch && !S.activeTrip) {
                 openMapManualSearchPanel(safeDirId);
-                showSignedUpCard(safeDirId, otherDriversOnMap(safeDirId).length ? () => frameSignedUp(safeDirId, true) : null);
+                try { if (!hasHandshakeActionSurface()) showSignedUpCard(safeDirId); } catch (e) { console.warn('banner', e); }
             }
-            if (subOk && autoMatch && !S.activeTrip) showSignedUpCard(safeDirId);
+            if (subOk && autoMatch && !S.activeTrip) { try { if (!hasHandshakeActionSurface()) showSignedUpCard(safeDirId); } catch (e) { console.warn('banner', e); } }
             // UX-fix: автопошук з карти — показуємо компактний банер «Шукаємо…» внизу
             // карти. Без нього людина лишається на порожній карті без зворотного зв'язку
             // (тост зникає за 2 сек, а інформація доступна тільки у вкладці «Поїздки»).
@@ -9475,6 +9683,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const host = panel.querySelector('[data-manual-search-progress]');
             if (host) host.outerHTML = manualSearchProgressHtml(safeDirId, true, '', searchStripLabel(safeDirId, _isDriverRole(S.userRole), false));
             return true;
+        }
+
+        function refreshPickDriverStrip() {
+            const panel = document.getElementById('map-result-panel'), meta = panel?._mapResultMeta;
+            const host = meta?.kind === 'manual_search' && !_isDriverRole(S.userRole) ? panel.querySelector('[data-manual-search-progress]') : null;
+            if (!host) return;
+            const label = searchStripLabel(meta.dirId, false, false);
+            if (!host.textContent.includes(label)) host.outerHTML = manualSearchProgressHtml(meta.dirId, true, '', label);
         }
 
         function openMapManualSearchPanel(dirId) {
@@ -11111,7 +11327,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 // поверхні поза карткою (чип підшапки → шторка «Ви в події як водій»). Чат — лише контакт, без місця.
                 const isDriverViewer = _isDriverRole(S.userRole);
                 const recruitment = isDriverViewer ? driverCrewRecruitmentState(safeDirectionId) : 'unavailable';
-                const inviteBtn = !isDriverViewer ? '' : (recruitment === 'free'
+                const pendingPair = (S.pendingMatches || []).find(m => Number(m?.direction_id) === safeDirectionId && [m.partner_id, m.target_id, m.sender_id].some(x => Number(x) === safePassengerId));
+                const inviteBtn = !isDriverViewer ? '' : pendingPair ? `<div role="status" data-passenger-pending="${pendingPair.scope}" style="font-size:12px;color:#fbbf24;">${uiText(pendingPair.scope === 'incoming' ? '📩 Проситься у ваш екіпаж' : '⏳ Запрошення надіслано')}</div>` : (recruitment === 'free'
                     ? `<button data-passenger-invite="free" onclick="signalPassenger(${safePassengerId}, ${safeDirectionId}, { source: 'map', keepMapContext: true, shownPickupFp: '${proposalButtonFp({ points_fp: p.pickup_fp })}' })" style="width:100%;padding:8px;border-radius:10px;background:rgba(101,212,143,0.16);color:#65d48f;border:1px solid rgba(101,212,143,0.34);font-weight:700;font-size:12px;cursor:pointer;">${uiText('↗ Запросити в екіпаж')}</button>`
                     : `<button data-passenger-invite="${recruitment}" disabled aria-disabled="true" style="width:100%;padding:8px;border-radius:10px;background:rgba(148,163,184,0.10);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);font-weight:700;font-size:12px;cursor:not-allowed;">${uiText('Запросити в екіпаж')}</button>`
                       + `<div role="status" data-passenger-invite-reason="${recruitment}" style="font-size:11px;color:#fbbf24;margin-top:4px;">${escapeHtml(driverRecruitmentBlockReason(recruitment))}</div>`);
@@ -12294,8 +12511,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         // Use the visible map rectangle. Keep either the width above the controls or the height beside them.
         function mapFrameSpace() {
             const map = S.map, rect = map.getContainer().getBoundingClientRect();
-            const card = document.getElementById('signed-up-card')?.getBoundingClientRect();
-            const top = Math.max(mapPopupTopInset(), card ? Math.ceil(card.bottom - rect.top) : 0);
+            const top = mapPopupTopInset();
             const bottom = mapBottomOverlayObstructionPx();
             const stack = document.querySelector('.map-fab-stack');
             const fab = stack?.getBoundingClientRect();
@@ -12378,13 +12594,18 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return { paddingTopLeft: [base.paddingTopLeft[0], top], paddingBottomRight: [base.paddingBottomRight[0], bottom], maxZoom };
         }
 
-        function fitMapCoordsAboveOverlays(coords, maxZoom = 15) {
+        function fitMapCoordsAboveOverlays(coords, maxZoom = 15, soft = false) {
             if (!S.map || !Array.isArray(coords) || !coords.length) return false;
             // Нижнє меню ховається/з'являється разом із панеллю запиту — без цього Leaflet
             // рахує підгонку за застарілою висотою карти (живий прохід 2zi: +72 px).
             if (typeof S.map.invalidateSize === 'function') S.map.invalidateSize({ pan: false });
             S._initialRequestFrame = null;
             const opts = mapFitOptionsAboveOverlays(maxZoom, coords);
+            if (soft && typeof S.map.flyToBounds === 'function' && !signedUpCalm()) {
+                S.map.flyToBounds(coords.length === 1 ? singlePointFitBounds(coords[0]) : coords, { ...opts, duration: .9, easeLinearity: .3 });
+                S.map.once('moveend', separateLinkedPins);
+                return true;
+            }
             if (coords.length === 1) S.map.fitBounds(singlePointFitBounds(coords[0]), opts);
             else S.map.fitBounds(coords, opts);
             if (S.map.getBoundsZoom) separateLinkedPins();
@@ -12886,7 +13107,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 switchScreen('explore');
                 renderNewsStrip();
                 await refreshMap();
-                focusMapByFilter();
+                if (!S._passengerJoinStage || !frameJoinedEvent(dirId)) focusMapByFilter();
             };
             if (S.pendingMatches.length > 0) {
                 if (showCoordinationMap) {
@@ -13970,7 +14191,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!trip) return null;
             const driver = crewDriverMember(trip);
             const nodes = [{ kind: 'car', name: driver?.name || trip.driver_name || uiText('Водій'), coord: tripCarStartCoord(trip) }];
-            orderedPickupPassengers(trip).filter(p => !isPassengerPickedUp(p)).forEach(p => {
+            const strict = trip.viewer_role === 'driver', known = p => strict || String(p?.user_id) === String(S.userId) || !!firstFiniteLatLng([p?.pickup_lat, p?.pickup_lng]);
+            orderedPickupPassengers(trip).filter(p => !isPassengerPickedUp(p)).filter(known).forEach(p => {
                 nodes.push({ kind: 'passenger', name: passengerDisplayName(p), member: p,
                     coord: firstFiniteLatLng([p?.pickup_lat, p?.pickup_lng]) });
             });
@@ -14863,13 +15085,14 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const safeDirId = parseInt(dirId, 10) || 0;
             if (!safePartnerId || !safeDirId) return;
 
-            if (!_isDriverRole(S.userRole)) { S.proposedMatch = null; closeMapResultPanel(); return requestJoin(safePartnerId, safeDirId, {}); }
+            if (!_isDriverRole(S.userRole)) { S.proposedMatch = null; closeMapResultPanel(); return requestJoin(safePartnerId, safeDirId, { keepMapContext: S.currentScreen === 'explore' }); }
+            const seenPoint = proposalButtonFp({ points_fp: (S.mapPassengers || []).find(p => Number(p?.user_id) === safePartnerId && Number(p?.direction_id) === safeDirId)?.pickup_fp });   // what the pin showed
             if (!beginOp('invite_proposed')) return;
             try {
                 const response = await apiWithStatus('/api/v3/match/invite', {
                     method: 'POST',
                     silent: true,
-                    body: JSON.stringify({ user_id: S.userId, target_id: safePartnerId, direction_id: safeDirId })
+                    body: JSON.stringify({ user_id: S.userId, target_id: safePartnerId, direction_id: safeDirId, ...(seenPoint ? { shown_pickup_fp: seenPoint } : {}) })
                 });
                 const res = response.data;
                 if (res?.status === 'ok') {
@@ -15250,9 +15473,10 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     ${requestPersonBannerHtml({ name: partnerName, photo: pm.partner_photo_url || '', role: isDriver ? 'passenger' : 'driver',
                         event: dirTitle, partnerId, dirId: pm.direction_id, match: pm, margin: 'margin-bottom:12px;' })}
                     <div style="display:flex;gap:10px;margin-bottom:8px;">
-                        <button class="btn btn-primary" style="flex:1;height:40px;font-size:13px;" onclick="inviteProposedMatch(${partnerId}, ${pm.direction_id})">${uiText('✓ Запросити')}</button>
+                        <button class="btn btn-primary" style="flex:1;height:40px;font-size:13px;" onclick="inviteProposedMatch(${partnerId}, ${pm.direction_id})">${uiText(isDriver ? '✓ Запросити' : '✓ Запроситись')}</button>
                         <button class="btn btn-danger" style="flex:1;height:40px;font-size:13px;" onclick="declineProposedMatch(${partnerId}, ${pm.direction_id})">${uiText('✕ Пропустити')}</button>
                     </div>
+                    ${isDriver && S.activeTrip ? `<button class="btn btn-secondary" style="width:100%;height:40px;font-size:13px;" onclick="arriveAtPickup()">${collectionStartLabel(S.activeTrip)}</button>` : ''}
                 `;
                 panel.classList.add('open');
                 parkHandshakePanelIfCovered(panel);
@@ -18606,7 +18830,12 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         async function doDeleteDirection(dirId) {
             if (!beginOp('delete_direction')) return;
             try {
-                const res = await api('/api/v3/board/direction', { method: 'DELETE', body: JSON.stringify({ user_id: S.userId, direction_id: dirId }) });
+                const answer = await apiWithStatus('/api/v3/board/direction', { method: 'DELETE', silent: true, body: JSON.stringify({ user_id: S.userId, direction_id: dirId }) });
+                if (answer.status === 409) {
+                    openSheet(`<div class="sheet-title">Подію поки не видалити</div><div class="sheet-sub">Люди вже домовились про поїздку на цю подію. Коли вони її завершать або скасують, подію можна буде видалити.</div><div class="sheet-actions"><button class="btn btn-primary" onclick="closeSheet()">Зрозуміло</button></div>`);
+                    return;
+                }
+                const res = answer.data;
                 if (res?.status === 'ok' || res?.deleted) {
                     showToast('Подію видалено', 'success');
                     allDirections = allDirections.filter(d => String(d.id) !== String(dirId));
@@ -19182,6 +19411,16 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return point ? { driver, id, point } : null;
         }
 
+        // A successful join frames the confirmed choice once, independently of the search filter.
+        // Leave the normal filter and trip focus alone. A later refresh may still bring the start.
+        function frameJoinedEvent(dirId) {
+            if (!S.map || S.activeTrip || S.currentScreen !== 'explore') return false;
+            S._joinFrameDirId = Number(dirId);
+            S.mapViewHeldByUser = false;
+            renderEventChoiceLine();
+            return !S._joinFrameDirId;
+        }
+
         function renderEventChoiceLine() {
             if (!S.map) return;
             if (S._choiceMatchKey && !S.pendingMatches.some(m => pendingRowKey(m) === S._choiceMatchKey)) S._choiceMatchKey = null;
@@ -19198,6 +19437,16 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 ? !incomingPin && !visibleMapPassengersForContext(S.mapPassengers).some(p => Number(p.user_id) === preview.id)
                 : !visibleMapCrewsForContext(S.mapCrews).some(c => Number(c.organizer_id) === preview.id));
             const key = end ? JSON.stringify([points, showPin, preview?.driver]) : '';
+            if (S._joinFrameDirId) {
+                if (S.activeTrip || S.mapViewHeldByUser || S._openMapCard || S.currentScreen !== 'explore'
+                    || S.mapScope === 'all' || (context && context.dirId !== S._joinFrameDirId)) {
+                    S._joinFrameDirId = null;
+                } else if (end) {
+                    S._joinFrameDirId = null;
+                    if (context) frameSignedUp(context.dirId); else { S.map.stop(); fitMapCoordsAboveOverlays(points, 19); }
+                    S._initialContextFitDone = S._initialContextFitOwnFramed = true;
+                }
+            }
             if (key === S._eventChoiceKey) return;
             if (S._eventChoiceLine) S.map.removeLayer(S._eventChoiceLine);
             if (S._eventChoicePin) S.map.removeLayer(S._eventChoicePin);
