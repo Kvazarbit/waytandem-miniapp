@@ -1424,7 +1424,15 @@
     "Попутників на мапі: {n}": "ui.1238",
     "найближчий {d}": "ui.1239",
     "Водіїв ще немає. Вас уже видно": "ui.1240",
-    "Попутників ще немає. Вас уже видно": "ui.1241"
+    "Попутників ще немає. Вас уже видно": "ui.1241",
+    "Знайдіть подію, натисніть «Візьму участь» і оберіть:": "ui.1242",
+    "🚗 Можу взяти людей": "ui.1243",
+    "👤 Шукаю місце": "ui.1244",
+    "Відкрийте вільні місця в авто. Попутники попросяться, а ви обираєте.": "ui.1245",
+    "Оберіть водія на мапі або зачекайте, поки він вас покличе.": "ui.1246",
+    "Нема вашої події?": "ui.1247",
+    "📣 Організатор: збираю людей": "ui.1248",
+    "У «Каталозі» натисніть «Додати подію» й запросіть людей. Можна додати чат. Кермувати не обов’язково.": "ui.1249"
 };
     const messages = {
     "uk": {
@@ -2680,7 +2688,15 @@
         "ui.1238": "Попутників на мапі: {n}",
         "ui.1239": "найближчий {d}",
         "ui.1240": "Водіїв ще немає. Вас уже видно",
-        "ui.1241": "Попутників ще немає. Вас уже видно"
+        "ui.1241": "Попутників ще немає. Вас уже видно",
+        "ui.1242": "Знайдіть подію, натисніть «Візьму участь» і оберіть:",
+        "ui.1243": "🚗 Можу взяти людей",
+        "ui.1244": "👤 Шукаю місце",
+        "ui.1245": "Відкрийте вільні місця в авто. Попутники попросяться, а ви обираєте.",
+        "ui.1246": "Оберіть водія на мапі або зачекайте, поки він вас покличе.",
+        "ui.1247": "Нема вашої події?",
+        "ui.1248": "📣 Організатор: збираю людей",
+        "ui.1249": "У «Каталозі» натисніть «Додати подію» й запросіть людей. Можна додати чат. Кермувати не обов’язково."
     },
     "ru": {
         "ui.001": "Карта",
@@ -3935,7 +3951,15 @@
         "ui.1238": "Попутчиков на карте: {n}",
         "ui.1239": "ближайший {d}",
         "ui.1240": "Водителей пока нет. Вас уже видно",
-        "ui.1241": "Попутчиков пока нет. Вас уже видно"
+        "ui.1241": "Попутчиков пока нет. Вас уже видно",
+        "ui.1242": "Найдите событие, нажмите «Приму участие» и выберите:",
+        "ui.1243": "🚗 Могу взять людей",
+        "ui.1244": "👤 Ищу место",
+        "ui.1245": "Откройте свободные места в авто. Попутчики попросятся, а вы выбираете.",
+        "ui.1246": "Выберите водителя на карте или подождите, пока он вас позовёт.",
+        "ui.1247": "Нет вашего события?",
+        "ui.1248": "📣 Организатор: собираю людей",
+        "ui.1249": "В «Каталоге» нажмите «Добавить событие» и пригласите людей. Можно добавить чат. Быть за рулём необязательно."
     },
     "pl": {
         "ui.001": "Mapa",
@@ -4079,7 +4103,7 @@
         "ui.139": "Załoga #{n}",
         "ui.140": "⚠️ {name} chce opuścić załogę.",
         "ui.141": "❌ Odmów",
-        "ui.142": "⚠️ Pasażerowie chcą wysiąść z załogi: {names}. Odpowiedz na liście załogi.",
+        "ui.142": "⚠️ Pasażerowie chcą opuścić załogę: {names}. Odpowiedz na liście załogi.",
         "ui.143": "⚠️ Kierowca chce anulować ustalenia",
         "ui.144": "⏳ Czekamy, aż partner potwierdzi anulowanie",
         "ui.145": "Meta",
@@ -4882,7 +4906,7 @@
         "ui.930": "Tak, opuść wydarzenie",
         "ui.931": "Zostań w wydarzeniu",
         "ui.932": "Wychodzimy…",
-        "ui.933": "⚠️ Pasażer chce wysiąść z załogi: {names}",
+        "ui.933": "⚠️ Pasażer chce opuścić załogę: {names}",
         "ui.934": "Potwierdź lub odrzuć prośbę w wierszu tego pasażera poniżej.",
         "ui.935": "pasażera",
         "ui.936": "Usunąć «w samochodzie» dla {who}?",
@@ -5190,7 +5214,15 @@
         "ui.1238": "Pasażerów na mapie: {n}",
         "ui.1239": "najbliżej {d}",
         "ui.1240": "Nie ma jeszcze kierowców. Już Cię widać",
-        "ui.1241": "Nie ma jeszcze pasażerów. Już Cię widać"
+        "ui.1241": "Nie ma jeszcze pasażerów. Już Cię widać",
+        "ui.1242": "Znajdź wydarzenie, naciśnij «Biorę udział» i wybierz:",
+        "ui.1243": "🚗 Mogę zabrać pasażerów",
+        "ui.1244": "👤 Szukam miejsca",
+        "ui.1245": "Otwórz wolne miejsca w aucie. Pasażerowie poproszą, a Ty wybierasz.",
+        "ui.1246": "Wybierz kierowcę na mapie albo poczekaj, aż Cię zaprosi.",
+        "ui.1247": "Nie ma Twojego wydarzenia?",
+        "ui.1248": "📣 Organizator: zbieram ludzi",
+        "ui.1249": "W «Katalogu» naciśnij «Dodaj wydarzenie» i zaproś ludzi. Możesz dodać czat. Nie musisz prowadzić auta."
     },
     "en": {
         "ui.001": "Map",
@@ -6445,7 +6477,15 @@
         "ui.1238": "Riders on the map: {n}",
         "ui.1239": "nearest {d}",
         "ui.1240": "No drivers yet. You can already be seen",
-        "ui.1241": "No riders yet. You can already be seen"
+        "ui.1241": "No riders yet. You can already be seen",
+        "ui.1242": "Find an event, tap «I'll join» and choose:",
+        "ui.1243": "🚗 I can take passengers",
+        "ui.1244": "👤 Looking for a seat",
+        "ui.1245": "Open the free seats in your car. Passengers ask, you choose.",
+        "ui.1246": "Choose a driver on the map or wait until one invites you.",
+        "ui.1247": "Your event is not here?",
+        "ui.1248": "📣 Organizer: I gather people",
+        "ui.1249": "In the «Catalogue» tap «Add event» and invite people. You can add a chat. You do not have to drive."
     }
 };
     let activeLanguage = "uk";
