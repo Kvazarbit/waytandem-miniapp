@@ -22,9 +22,11 @@
             --text: #f1f5f9;
             --text-secondary: #94a3b8;
             --text-muted: #64748b;
-            --accent: #a3e635;
-            --accent-dim: rgba(163, 230, 53, 0.15);
-            --accent-glow: rgba(163, 230, 53, 0.4);
+            --accent: #aab2f0;
+            --accent-fill: #474c88;   /* кнопка дії: індиго, білі букви (власник 31.12.2026: тон як у каталозі, штучний, щоб не зливався з мапою) */
+            --accent-ink: #ffffff;
+            --accent-dim: rgba(170, 178, 240, 0.15);
+            --accent-glow: rgba(170, 178, 240, 0.4);
             --blue: #38bdf8;
             --blue-dim: rgba(56, 189, 248, 0.15);
             --amber: #fbbf24;
@@ -139,7 +141,7 @@
         .role-pill.driver {
             background: var(--accent-dim);
             color: var(--accent);
-            border: 1px solid rgba(163, 230, 53, 0.25);
+            border: 1px solid rgba(170, 178, 240, 0.25);
         }
 
         .role-pill.passenger {
@@ -154,8 +156,8 @@
             border: 1px solid var(--border);
         }
         .nav-suggest-btn {
-            background: var(--accent);
-            color: #000;
+            background: var(--accent-fill);
+            color: var(--accent-ink);
             border: none;
             border-radius: 20px;
             font-weight: 700;
@@ -173,8 +175,8 @@
             bottom: calc(var(--nav-height) + 20px);
             left: 50%;
             transform: translateX(-50%) translateY(100px);
-            background: var(--accent);
-            color: #000;
+            background: var(--accent-fill);
+            color: var(--accent-ink);
             border: none;
             border-radius: 24px;
             padding: 10px 20px;
@@ -229,10 +231,13 @@
             justify-content: center;
             cursor: pointer;
             padding: 0;
+            position: sticky; right: -8px; z-index: 1; margin: 0 -8px 0 auto;   /* owner 31.12: always in the right upper corner, whatever stands before it */
         }
+        #sub-bar.has-waiting-event .header-help-btn { right: 0; margin-right: 0; }
+        @media (max-width: 375px) { #sub-bar:has(> .map-scope-btn) .header-help-btn { right: 0; margin-right: 0; } }
 
         /* Owner 29.12, 19:08: the bird sleeps where «?» was; a touch opens the same help. Away: an egg in the nest, the same touch. No bird, no nest: the old button. */
-        .header-help-btn.bird-bed { position: relative; flex-basis: 40px; width: 40px; height: 34px; overflow: visible; background: none; border-color: transparent; color: #f5deb3; font-size: 13px; padding-top: 3px; }
+        .header-help-btn.bird-bed { flex-basis: 40px; width: 40px; height: 34px; overflow: visible; border-radius: 0; background: linear-gradient(90deg, transparent, #0f131f 9px); box-shadow: 8px 0 0 #0f131f; border-color: transparent; color: #f5deb3; font-size: 13px; padding-top: 3px; }
         .bird-bed .bed-nest { position: absolute; left: 3px; bottom: -1px; width: 34px; height: 17px; pointer-events: none; }
         .bird-bed .bed-bird { position: absolute; left: -8px; top: -9px; width: 56px; height: 56px; pointer-events: none; background: url(bird.webp) -224px -112px/448px 224px no-repeat; transform-origin: 50% 62%; animation: bedBreath 3.2s ease-in-out infinite; }
         .bird-bed[aria-expanded="true"] .bed-bird { background-position: -56px -112px; animation: none; }
@@ -251,7 +256,7 @@
             background: linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(17, 24, 39, 0.85) 100%);
             border: 1px solid rgba(56, 189, 248, 0.25);
             border-radius: var(--radius-md);
-            margin: 0 16px 16px;
+            margin: 12px 16px 16px;
             overflow: hidden;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: default;
@@ -507,7 +512,7 @@
         .seat-dot.free {
             background: var(--accent-dim);
             color: var(--accent);
-            border: 1px dashed rgba(163, 230, 53, 0.3);
+            border: 1px dashed rgba(170, 178, 240, 0.3);
         }
 
         .seat-dot.taken {
@@ -607,8 +612,8 @@
             display: flex;
             align-items: center;
             gap: 10px;
-            background: linear-gradient(135deg, rgba(163, 230, 53, 0.08), rgba(163, 230, 53, 0.03));
-            border-bottom: 1px solid rgba(163, 230, 53, 0.15);
+            background: linear-gradient(135deg, rgba(170, 178, 240, 0.08), rgba(170, 178, 240, 0.03));
+            border-bottom: 1px solid rgba(170, 178, 240, 0.15);
             z-index: 99;
             overflow-x: auto;
             scrollbar-width: none;
@@ -633,8 +638,8 @@
             gap: 6px;
             padding: 5px 12px;
             border-radius: 14px;
-            background: rgba(163, 230, 53, 0.12);
-            border: 1px solid rgba(163, 230, 53, 0.2);
+            background: rgba(170, 178, 240, 0.12);
+            border: 1px solid rgba(170, 178, 240, 0.2);
             font-size: 12px;
             font-weight: 700;
             color: var(--accent);
@@ -643,7 +648,7 @@
         }
 
         .sub-bar-chip:active {
-            background: rgba(163, 230, 53, 0.2);
+            background: rgba(170, 178, 240, 0.2);
             transform: scale(0.96);
         }
 
@@ -1011,8 +1016,8 @@
         }
 
         .hero.driving {
-            background: linear-gradient(135deg, rgba(163, 230, 53, 0.12) 0%, rgba(17, 24, 39, 0.9) 100%);
-            border: 1px solid rgba(163, 230, 53, 0.3);
+            background: linear-gradient(135deg, rgba(170, 178, 240, 0.12) 0%, rgba(17, 24, 39, 0.9) 100%);
+            border: 1px solid rgba(170, 178, 240, 0.3);
         }
 
         .hero-label {
@@ -1142,9 +1147,11 @@
         }
 
         .btn-primary {
-            background: var(--accent);
-            color: #000;
-            box-shadow: 0 4px 16px var(--accent-glow);
+            background: var(--accent-fill);
+            color: var(--accent-ink);
+            border: 1px solid var(--accent);
+            font-size: 15px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
         }
 
         .btn-secondary {
@@ -1280,7 +1287,7 @@
         .seat-dot.free {
             background: var(--accent-dim);
             color: var(--accent);
-            border: 1px dashed rgba(163, 230, 53, 0.3);
+            border: 1px dashed rgba(170, 178, 240, 0.3);
         }
 
         .seat-dot.driver-seat {
@@ -1422,15 +1429,59 @@
         .welcome { font-size: 16px; line-height: 1.45; text-align: left; }
         .welcome .sheet-title { font-size: 24px; line-height: 1.2; margin-bottom: 8px; }
         .welcome p { margin: 0; }
+        .welcome .sheet-title .accent { color: var(--accent); }
+        .welcome .tl { font-style: normal; position: relative; top: 0; }
+        .welcome-head { display: flex; align-items: center; gap: 2px; margin: 4px 0 8px -12px; } .welcome-head .sheet-title, body.welcome-open .welcome.welcome-list .sheet-title { display: block; margin: 0; } .soon-sub { font-size: 16px; color: var(--text-secondary); line-height: 1.3; }
+        .welcome-back { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; color: #f6f8fc; cursor: pointer; flex-shrink: 0; } .welcome-back svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+        .soon-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 9px 2px; text-align: left; border: 0; border-top: 1px solid rgba(148, 163, 184, 0.22); background: none; color: #f6f8fc; font: inherit; cursor: pointer; }
+        .soon-row .map-pin { flex-shrink: 0; width: 40px; height: 40px; box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.3); } .soon-row .map-pin.map-pin-event .cat-line, .soon-row .map-pin.map-pin-event .pin-hall { width: 21px; height: 21px; }
+        .soon-text { flex: 1; min-width: 0; } .soon-text b { display: block; font-size: 18px; font-weight: 750; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .soon-text small { display: block; margin-top: 2px; font-size: 15px; color: #b8c4d6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .soon-left { flex-shrink: 0; font-size: 15px; font-weight: 700; color: #c9d3e2; } .soon-left.now { color: #ff8a6e; }
+        .soon-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(148, 163, 184, 0.22); }
+        .soon-map { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #1e293c; color: #f6f8fc; border: 1px solid #3a475d; border-radius: 16px; font: inherit; font-size: 17px; font-weight: 750; cursor: pointer; } .soon-map svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .welcome-more { flex-shrink: 0; min-height: 48px; padding: 0 10px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+        @media (max-height: 620px) { .soon-sub { display: none; } .welcome-head { margin-bottom: 2px; } .soon-row { min-height: 54px; padding-block: 6px; } .soon-foot { margin-top: 2px; padding-top: 8px; } .soon-map, .welcome-more { min-height: 44px; } }
+        .soon-row:active { background: rgba(148, 163, 184, 0.10); } .soon-row:focus-visible, .soon-map:focus-visible, .welcome-back:focus-visible, .welcome-more:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
         .welcome .welcome-lead { font-size: 17px; }
         .welcome .welcome-how { margin-top: 14px; color: var(--text-secondary); }
-        .welcome-role { margin-top: 8px; padding: 10px 14px; border-radius: 12px; border-left: 4px solid var(--role); background: rgba(255, 255, 255, 0.05); }
-        .welcome-role strong { display: block; font-size: 18px; line-height: 1.3; color: var(--role); }
-        /* The next step stays in sight, however small the phone is. */
-        .sheet-actions.welcome-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; position: sticky; bottom: calc(-1 * var(--welcome-pad, 0px)); z-index: 1; margin: 12px 0 calc(-1 * var(--welcome-pad, 0px)); padding: 10px 0 max(10px, var(--welcome-pad, 0px)); background: var(--bg-elevated); box-shadow: 0 -12px 12px -4px var(--bg-elevated); }
-        .welcome-actions .btn-primary { grid-column: 1 / -1; }
-        .sheet-actions.welcome-actions .btn { min-height: 44px; margin: 0; padding: 10px 14px; font-size: 14px; }
-        @media (max-width: 340px) { .welcome .sheet-title { font-size: 22px; } .welcome-role { padding-inline: 10px; } }
+        /* Макет Астри 30.12.2026: мапа за вітанням жива, не затемнена. */
+        body.welcome-open .sheet-backdrop.open { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+        .welcome { position: relative; }
+        .welcome .welcome-lead { color: var(--text-secondary); }
+        .welcome .welcome-need { margin-top: 4px; line-height: 1.4; color: var(--text-secondary); }
+        .welcome .welcome-first { margin-top: 13px; font-weight: 750; line-height: 1.35; }
+        #sheet .sheet-card { position: relative; }
+        .welcome-close { display: none; position: absolute; right: 4px; top: 2px; z-index: 2; width: 44px; height: 44px; place-items: center; background: none; border: 0; color: var(--text-secondary); cursor: pointer; }
+        .welcome-close svg, .welcome-actions svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        .welcome-tile { --tone: #64ceff; position: relative; display: flex; align-items: center; width: 100%; margin-top: 10px; padding: 12px 40px 12px 15px; min-height: 56px; text-align: left; background: #1e293c; color: #f1f5fb; border: 1px solid #354258; border-left: 5px solid var(--tone); border-radius: 17px; font: inherit; cursor: pointer; }
+        .welcome-tile.map { background: var(--accent-fill); border-color: var(--accent); min-height: 60px; } .welcome-tile.map strong svg, .welcome-tile.map > svg { color: var(--accent-ink); } .welcome-tile.add { --tone: #ffcd62; }
+        .welcome-tile strong svg { color: var(--tone); }
+        .welcome-tile strong { display: flex; align-items: center; gap: 9px; color: #f6f8fc; font-size: 19px; line-height: 1.2; font-weight: 750; }
+        .welcome-tile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        .welcome-tile > svg { position: absolute; right: 12px; top: calc(50% - 11px); color: var(--tone); }
+        .welcome-tile:active { transform: scale(0.98); } .welcome-tile:focus-visible, .welcome-close:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        #welcome-help { right: auto; left: 4px; }
+        body.welcome-open #sheet:not(.welcome-folded) #welcome-help { display: none; }
+        #sheet.welcome-folded .welcome-words { display: none; }
+        .welcome-words { cursor: pointer; }
+        #sheet.welcome-folded .welcome { padding-top: 12px; }
+        body.welcome-open .welcome-close { display: grid; }
+        body.welcome-open .map-top-stack, body.welcome-open .map-fab-stack { visibility: hidden; }
+        @media (max-width: 380px) { .welcome .sheet-title { font-size: 22px; } }
+        @media (max-width: 340px) { .welcome .sheet-title { font-size: 19px; } .welcome-tile strong { font-size: 17px; } }
+        @media (max-height: 700px) { .welcome .sheet-title { margin-bottom: 3px; } .welcome .welcome-lead { font-size: 16px; line-height: 1.35; } .welcome-tile, .welcome-tile.map { margin-top: 7px; padding-block: 8px; min-height: 48px; } }
+        @media (max-height: 600px) { .welcome .welcome-lead { display: none; } .welcome .welcome-first { margin-top: 2px; font-weight: 500; } }
+
+        @media (max-height: 650px) {
+            body.welcome-open .sheet-body { padding: 2px 12px 10px; }
+            body.welcome-open .welcome-tile { padding-inline:10px 29px; }
+            body.welcome-open .welcome-tile strong { font-size:16px; gap:7px; }
+            body.welcome-open .welcome-first { font-size:16px; line-height:1.26; }
+        }
+        @media (max-height: 550px) {
+            body.welcome-open .welcome .sheet-title { display:none; }
+            body.welcome-open .welcome-tile { min-height:44px; margin-top:5px; padding-block:6px; }
+        }
 
         /* Кроки приєднання — та сама тонка смужка, що етапи поїздки (власник 2026-09-26). */
         .lifecycle-progress.join-steps { margin: 0 0 10px; }
@@ -1647,7 +1698,7 @@
         }
 
         /* Організатор на мапі (власник 28.12.2026): та сама дія, що «Додати подію» в каталозі. */
-        #map-plus-btn { background: #a3e635; border-color: #a3e635; color: #0b1220; }
+        #map-plus-btn { background: #181b34; border: 2px solid var(--accent); color: #eef0ff; }
         #map-plus-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
         #sheet-body .board-search[id^="create-dir-"], #sheet-body .board-search[id^="edit-dir-"] { width: 100%; box-sizing: border-box; margin-left: 0 !important; margin-right: 0 !important; }
         .plus-folders { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
@@ -1702,11 +1753,12 @@
             transform-origin: center;
         }
 
-        .map-pin-event {
-            background: #fbbf24;
-            box-shadow: 0 0 18px rgba(251,191,36,0.42), 0 6px 18px rgba(0,0,0,0.28);
-        }
-
+        /* Пін події: маленька картка каталогу. Темний диск видно на світлій мапі, колір розділу в значку, край рахує час до події. */
+        .map-pin.map-pin-event { --sign: #ffdf9b; background: #141b2b; color: var(--sign); border: 0; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92), 0 4px 12px rgba(15, 23, 42, 0.34); }
+        .map-pin.map-pin-event.map-pin-leisure { --sign: #86e6c4; } .map-pin.map-pin-event.map-pin-theocracy { --sign: #d3c7ff; } .map-pin.map-pin-event.map-pin-work { --sign: #97dcff; }
+        .map-pin.map-pin-event .cat-line, .map-pin.map-pin-event .pin-hall { width: 18px; height: 18px; stroke-width: 2.1; }
+        .pin-days { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; pointer-events: none; }
+        .pin-days circle { stroke-width: 2.8; } .pin-days .arc { stroke: var(--sign); } .pin-days .last { stroke: #ff5a43; }
         .map-pin-theocracy {
             background: #a78bfa;
             box-shadow: 0 0 18px rgba(167,139,250,0.42), 0 6px 18px rgba(0,0,0,0.28);
@@ -1738,38 +1790,54 @@
         }
 
         .map-pin-crew {
-            background: var(--accent);
-            box-shadow: 0 0 18px var(--accent-glow), 0 6px 18px rgba(0,0,0,0.28);
+            background: #181b34;
+            border-color: var(--accent);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.32);
         }
 
         /* Discovery preview popup (iter 3, 2026-06-10): картка зі стилю iconpins-прикладу —
            кольорова шапка категорії + іконка-плитка + рядки + кнопка «Детальніше» */
-        .map-preview-popup .leaflet-popup-content-wrapper { background: transparent !important; border: 0 !important; border-radius: 16px !important; box-shadow: 0 12px 36px rgba(0,0,0,0.38) !important; padding: 0 !important; overflow: hidden !important; }
-        .map-preview-popup .leaflet-popup-content { margin: 0 !important; width: 224px !important; }
-        .map-preview-popup .leaflet-popup-tip { background: #fff !important; border: 0 !important; }
-        .map-preview-popup .leaflet-popup-close-button { color: rgba(8,16,24,0.6); font-size: 18px; padding: 6px 8px 0 0; }
-        .map-preview-card { font-family: inherit; width: 224px; color: #0d1b2a; background: #fff; border-radius: 16px; overflow: hidden; }
-        .map-preview-hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: #081018; }
-        .map-preview-hd .map-preview-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,0.38); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
-        .map-preview-hd .map-preview-ttl { font-weight: 800; font-size: 15px; line-height: 1.2; }
-        .map-preview-bd { padding: 10px 14px 12px; background: #fff; }
-        .map-preview-row { display: flex; gap: 8px; align-items: center; margin: 4px 0; font-size: 13px; color: #4b5563; }
-        .map-preview-desc { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(15,23,42,0.08); line-height: 1.35; }
-        .map-preview-like { flex-shrink: 0; margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 40px; height: 32px; padding: 0 11px; border: 1px solid rgba(15,23,42,0.14); border-radius: 999px; background: #fff; color: #4b5563; font: inherit; font-size: 13px; font-weight: 800; line-height: 1; cursor: pointer; transition: transform 0.1s ease; }
+        @media (max-height: 570px) {
+            [data-join-inline] .map-role-option { padding-block: 10px; }
+            [data-join-inline] .event-stage { margin-block: 8px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .bird-bed .bed-bird, .bird-bed .bed-egg, .bird-bed::after { animation: none !important; }
+            .bird-bed::after { content: none; }
+        }
+        .map-preview-popup .leaflet-popup-content-wrapper { padding: 0; background: #141d2e !important; border: 0 !important; border-radius: 18px !important; box-shadow: 0 9px 28px #060e2040, 0 2px 6px #060e2038; }
+        .map-preview-popup .leaflet-popup-content { margin: 0 !important; width: min(240px, calc(100vw - 80px)) !important; }
+        .map-preview-popup .leaflet-popup-tip { background: #141d2e !important; border: 0 !important; }
+        .leaflet-container .map-preview-popup a.leaflet-popup-close-button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; font: 24px/1 system-ui; color: #ccd4e5; }
+        .map-preview-card { font-family: system-ui, sans-serif; background: #141d2e; color: #f7f9ff; border: 1px solid #49546c; border-radius: 18px; padding: 11px 12px 12px; overflow-wrap: anywhere; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: max(180px, calc(100dvh - 258px)); }
+        .map-preview-hd { display: flex; align-items: center; gap: 9px; padding-right: 27px; min-height: 34px; }
+        .map-preview-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: #252f49; }
+        .map-preview-ico .cat-line { width: 22px; height: 22px; }
+        .k-theocracy .map-preview-ico { color: #c7b0ff; background: #352b50; }
+        .k-leisure .map-preview-ico { color: #76e4c4; background: #153d3c; }
+        .k-work .map-preview-ico { color: #8bd9ff; background: #15394f; }
+        .map-preview-ttl { font-weight: 730; font-size: 16px; line-height: 1.24; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .map-preview-bd { display: grid; grid-auto-rows: max-content; gap: 6px; margin-top: 9px; overflow-y: auto; overscroll-behavior: contain; }
+        .map-preview-row { display: flex; gap: 7px; align-items: flex-start; font-size: 14px; color: #e0e6f4; line-height: 1.35; }
+        .map-preview-row svg { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--accent); stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .map-preview-wait { color: #c1caff; font-weight: 620; white-space: nowrap; }
+        .map-preview-desc { color: #c9d2e3; font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .map-preview-actions { display: flex; align-items: stretch; gap: 8px; margin-top: 10px; }
+        .map-preview-like { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid #535f78; border-radius: 12px; background: transparent; color: #d3ddf2; font-size: 14px; cursor: pointer; }
         .map-preview-like:active { transform: scale(0.94); }
         .map-preview-like svg { width: 18px; height: 18px; flex-shrink: 0; transform-origin: 35% 85%; }
         .map-preview-like svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-        .map-preview-like[aria-pressed="true"] { background: #ecfccb; border-color: #bef264; color: #3f6212; }
+        .map-preview-like[aria-pressed="true"] { color: #f0f3ff; border-color: var(--accent); background: #333d68; }
         .map-preview-like[aria-pressed="true"] svg path { fill: currentColor; }
         .map-preview-like.is-popping svg { animation: like-pop 0.36s ease-out; }
         @keyframes like-pop { 0% { transform: scale(1) rotate(0); } 35% { transform: scale(1.35) rotate(-14deg); } 65% { transform: scale(0.92) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
         @media (prefers-reduced-motion: reduce) { .map-preview-like.is-popping svg { animation: none; } .map-preview-like:active { transform: none; } }
         .map-preview-like-n:empty { display: none; }
-        .map-preview-btn { display: block; width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 10px; background: var(--accent); color: #081018; font-weight: 700; font-size: 14px; cursor: pointer; }
-        .map-preview-hd.k-event { background: #fbbf24; }
-        .map-preview-hd.k-theocracy { background: #a78bfa; }
-        .map-preview-hd.k-leisure { background: #34d399; }
-        .map-preview-hd.k-work { background: #38bdf8; }
+        .map-preview-btn { flex: 1; min-width: 0; min-height: 44px; padding: 7px 6px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-fill); color: var(--accent-ink); font-size: 16px; font-weight: 700; cursor: pointer; }
+        @media (prefers-reduced-motion: no-preference) {
+            .map-preview-ico { animation: preview-settle .22s ease-out; }
+            @keyframes preview-settle { from { transform: translateY(3px) scale(.93); } to { transform: none; } }
+        }
         /* Тап по піну не має лишати фокус-рамку (раніше шторка одразу накривала її) */
         .leaflet-marker-icon:focus, .leaflet-marker-icon:focus-visible { outline: none; }
         /* Підпис мапи: найменший дозволений правилами плиток OSM — коротко, читабельно,
@@ -2221,6 +2289,15 @@
         .map-scope-btn:active {
             transform: scale(0.97);
         }
+        /* Owner 31.12: one place beside the nest. When the words before it do not fit, it folds into its sign. */
+        #sub-bar .map-scope-btn { position: sticky; right: 42px; z-index: 1; background-color: #0f131f; }
+        .map-scope-btn svg { display: none; }
+        #sub-bar .map-scope-btn.icon-only { width: 38px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+        .map-scope-btn.icon-only svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .map-scope-btn.icon-only span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        .map-scope-btn + .header-help-btn { margin-left: 0; }
+        #sub-bar.has-waiting-event .map-scope-btn { right: 50px; margin-right: 5px; }
+        @media (max-width: 375px) { #sub-bar .map-scope-btn, #sub-bar.has-waiting-event .map-scope-btn { right: 45px; margin-right: 0; } }
 
         .news-chip {
             flex-shrink: 0;
@@ -2272,7 +2349,7 @@
         /* Шторка події: фільтри «Водії» / «Попутники» і рядки людей (2026-09-24). */
         .event-people-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 10px; }
         .event-people-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
-        .event-people-chip.active { border-color: rgba(163, 230, 53, 0.45); background: rgba(163, 230, 53, 0.10); }
+        .event-people-chip.active { border-color: rgba(170, 178, 240, 0.45); background: rgba(170, 178, 240, 0.10); }
         /* Owner 05.11 (docs/FRONTEND_SCREENS.md §1.1): the role colours of the whole app — drivers blue, passengers green —
            tint the filter, the active filter and the rows under it; the status line is the role colour, lighter, to read
            on the dark row. Colour is never the only signal: 🚗/👤 and the words stay. */
@@ -2472,7 +2549,7 @@
             font-weight: 700;
             overflow-wrap: anywhere;
         }
-        .news-lens[aria-pressed="true"] { background: var(--accent); color: #081018; }
+        .news-lens[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-ink); }
         #news-lens-people, #news-sync-error { margin: 12px 16px; font-size: 13px; color: var(--text-muted); }
         .news-person {
             display: flex;
@@ -2510,8 +2587,8 @@
         }
 
         .news-banner.active {
-            border-color: rgba(163, 230, 53, 0.45);
-            background: rgba(163, 230, 53, 0.08);
+            border-color: rgba(170, 178, 240, 0.45);
+            background: rgba(170, 178, 240, 0.08);
         }
 
         .news-banner-title {
@@ -3478,6 +3555,10 @@
             bottom: calc(var(--nav-height) + var(--safe-bottom) + 6px);
         }
         #map-result-panel.screen-hidden { display: none; }
+        /* Owner 31.12: with the folded search strip nothing may sit under it; an empty crumb row takes no room. */
+        .board-breadcrumb:empty { min-height: 0; margin-top: 8px; }
+        body:has(#map-result-panel.open.collapsed:not(.screen-hidden)) .screen:not(#screen-explore) { padding-bottom: 64px; }
+        body:has(#map-result-panel.open.collapsed:not(.screen-hidden)) .screen#screen-board { bottom: 64px; padding-bottom: 0; }
         #sub-bar .waiting-event {
             font-family: inherit;
             font-size: 13px;
@@ -3520,6 +3601,10 @@
         /* Owner 07.11 (DM-2026-11-07-005): in the automatic search a light snake with a fading tail (≈3 cm on a 390 px
            strip) runs around the strip; the border is dimmed so the snake reads. «Менше руху» on the phone: no snake. */
         #map-result-panel .result-strip { position: relative; }
+        /* Owner 31.12: read on a phone without effort; the bell says whether proposals come by themselves. */
+        #map-result-panel .btn[data-search-switch], #map-result-panel .btn[data-search-list] { display: flex !important; gap: 11px; min-height: 54px; font-size: 18px; font-weight: 750; }
+        #map-result-panel .btn[data-search-switch] svg { flex: 0 0 26px; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        #map-result-panel .btn[data-search-switch="manual"] svg { color: #aab2f0; }
         #map-result-panel .result-strip.waiting-strip {
             width: calc(100% - 24px);
             padding: 9px 14px 9px 10px;
@@ -3546,17 +3631,17 @@
             place-items: center;
             border-radius: 50%;
         }
-        #map-result-panel .result-strip.search-auto { border-color: rgba(163, 230, 53, 0.28); }
+        #map-result-panel .result-strip.search-auto { border-color: rgba(170, 178, 240, 0.28); }
         /* Owner 29.12: the bird searches instead of the snake. No picture, calm mode or saved traffic: the snake stays. */
-        body.bird-searching .search-snake { display: none; }
+        body.bird-here .search-snake, body.bird-searching .search-snake, body[data-screen]:not([data-screen="explore"]) .search-snake { display: none; }
         /* Owner 29.12, 19:01–19:02: «не розумію, ми шукаємо автоматично чи вручну»; «лінза крутилася по автомобілю… букву А десь додати так мінімалістично». */
         #map-result-panel .search-auto [data-search-for] { margin-right: 5px; }
         #map-result-panel .search-auto [data-search-glass] { background: transparent !important; animation: searchLens 4.2s linear infinite; }
         @keyframes searchLens { from { transform: translate(-5px, -5px) rotate(0) translateX(7.5px) rotate(0); } to { transform: translate(-5px, -5px) rotate(360deg) translateX(7.5px) rotate(-360deg); } }
         @media (prefers-reduced-motion: reduce) { #map-result-panel .search-auto [data-search-glass] { animation: none; } }
-        body.bird-searching #map-result-panel .result-strip.search-auto { border-color: rgba(163, 230, 53, 0.6); }
+        body.bird-here #map-result-panel .result-strip.search-auto { border-color: rgba(170, 178, 240, 0.6); }
         .search-snake { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible;
-            pointer-events: none; filter: drop-shadow(0 0 4px rgba(163, 230, 53, 0.9)); }
+            pointer-events: none; filter: drop-shadow(0 0 4px rgba(170, 178, 240, 0.9)); }
         .search-snake rect { fill: none; stroke: #d9f99d; stroke-linecap: round; }
         .search-snake .s0 { stroke-dasharray: 145 855; stroke-opacity: 0.12; stroke-width: 2.0; animation: searchSnake0 2.8s linear infinite; }
         .search-snake .s1 { stroke-dasharray: 110 890; stroke-opacity: 0.22; stroke-width: 2.2; animation: searchSnake1 2.8s linear infinite; }
@@ -3781,6 +3866,13 @@
             .event-people-list .event-person-name { font-size: 14px; }
         }
         .event-sheet-x { flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); font-size: 16px; cursor: pointer; }
+        /* Owner 31.12: a thing that is hard to undo is pulled, not pressed, so that it never happens by itself in a bag. The same movement as the stop crane. */
+        .slide-yes { position: relative; height: 50px; border: 1px solid rgba(248, 113, 113, .35); border-radius: 25px; overflow: hidden; color: var(--red); user-select: none; -webkit-user-select: none; }
+        .slide-yes span { position: absolute; inset: 0 16px 0 56px; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; font-size: 15px; line-height: 1.15; }
+        .slide-yes i { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; border-radius: 25px; background: rgba(220, 38, 38, .24); }
+        .slide-yes button { position: absolute; left: 2px; top: 2px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #b93840; color: #fff; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; }
+        .slide-yes button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+        .slide-yes button:focus-visible { outline: 3px solid #fecaca; outline-offset: -3px; }
         .event-leave-quiet { width: 100%; margin: 14px 0 4px; padding: 10px 0; background: transparent; border: none; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
         .event-person-actions { display: flex; gap: 6px; flex-shrink: 0; }
         .event-person-row[hidden] { display: none; } /* `display:flex` вище інакше перебиває hidden (Астра D667 R1) */
@@ -3799,6 +3891,8 @@
         .event-banner-work { background: rgba(56,189,248,0.16); }
         .event-banner-other { background: rgba(251,191,36,0.16); }
         .event-banner-body { padding: 9px 12px 10px; }
+        .event-banner-chevron[data-organizer-label] { width: auto; max-width: 62%; height: auto; min-height: 44px; margin-block: -8px; padding: 5px 10px; font-size: 15px; font-weight: 650; color: var(--accent); overflow-wrap: anywhere; }
+        .event-banner-chevron[data-organizer-label]:only-child { flex: 1; max-width: 100%; text-align: left; }
         .event-banner-row { display: flex; align-items: flex-start; gap: 8px; }
         .event-banner-desc { flex: 1; min-width: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
         .event-banner-desc-label { font-size: 10px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
@@ -3828,7 +3922,6 @@
 /* DM-2026-11-04-001 r3.2 (D759): the fact is the point of the tree — as easy to read as the name, without badges */
 .crew-tree .crew-member .crew-role{font-size:12.5px;color:var(--text-secondary);font-weight:600}
 /* DM-2026-11-04-001 r3.4: the scope button sits at the end of the top strip, on the map screen only */
-body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{display:none}
 #sub-bar .map-scope-btn{font-size:12px;padding:5px 12px}
 /* DM-2026-11-04-001 r3.5 (owner 04.11): a folder tree — the passengers and free seats sit one step in under the driver */
 .crew-tree > :not(:first-child){padding-left:20px}
@@ -4061,6 +4154,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             <div class="sheet-handle" id="sheet-handle">
                 <div class="sheet-handle-bar"></div>
             </div>
+            <button type="button" class="welcome-close" id="welcome-close" onclick="leaveWelcome()" title="Закрити" aria-label="Закрити" data-i18n-title="ui.043" data-i18n-aria-label="ui.043"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6"/></svg></button>
+            <button type="button" class="welcome-close" id="welcome-help" onclick="foldWelcome(false)" title="Показати пояснення" aria-label="Показати пояснення"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9.5Q9 6.5 12 6.5T15 9.5Q15 11.5 12 13V14.5M12 17.6V17.7M12 2.8A9.2 9.2 0 1 1 11.9 2.8Z"/></svg></button>
             <div class="sheet-body" id="sheet-body"></div>
         </div>
     </div>
@@ -4401,11 +4496,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             initRolePill();
             initMap();
             await syncUserIdentityToServer();
+            initWelcome();
             await hydrate();
             setTimeout(() => { openStartDirectionIfNeeded(); openStartLocatorIfNeeded(); }, 250);   // V05 M2: the locator after the first hydrate
             startPolling();
             initKeyboardHandler(); // Mobile keyboard handling
-            initWelcome(); // Welcome page for new users
         });
 
         // ═══ KEYBOARD HANDLER — keeps input visible above virtual keyboard ═══
@@ -4453,14 +4548,28 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         }
 
         // ─── WELCOME INIT ───
+        function welcomeInEvent() {
+            return !!(S.activeTrip || S.myCrew || (S.subscriptions || []).length);
+        }
+        function welcomeMayFrame() {
+            return S.didInitialHydrate && !welcomeInEvent() && !S.pendingStartDirectionId &&
+                !S.startDirectionHandled && !S.pendingStartLocator && !S.startLocatorHandled;
+        }
+        // One startup opportunity, after both the trip and subscriptions are known.
+        let welcomePendingFor = null;
         function initWelcome() {
-            // Логотип сам є кнопкою вітання (onclick у розмітці); «?» пояснює поточний екран (2026-09-25).
-            // Auto-show welcome for new users (if not seen before)
-            if (!localStorage.getItem('wt_welcome_seen') && S.apiBase && S.userId && !S.pendingStartDirectionId && !S.startDirectionHandled && !S.pendingStartLocator && !S.startLocatorHandled) {
-                setTimeout(() => {
-                    if (!S.pendingStartDirectionId && !S.startDirectionHandled && !S.pendingStartLocator && !S.startLocatorHandled && !isSheetOpen()) showWelcomeSheet();
-                }, 1000);
-            }
+            welcomePendingFor = S.userId;
+            if (S.didInitialHydrate && S.subscriptionsRefreshFailed === false) finishWelcomeInit();
+        }
+        function finishWelcomeInit() {
+            const owner = S.userId;
+            if (!owner || welcomePendingFor !== owner) return;
+            welcomePendingFor = null;
+            const canOpen = () => owner && S.userId === owner && S.apiBase && welcomeMayFrame() &&
+                !localStorage.getItem('wt_welcome_seen') && S.currentScreen === 'explore' && !S.mapViewHeldByUser;
+            if (canOpen()) setTimeout(() => {
+                if (canOpen() && !isSheetOpen()) showWelcomeSheet();
+            }, 1000);
         }
 
         // ─── USER RESOLUTION ───
@@ -4593,7 +4702,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const chatBtn = `<button data-tg-username="${uname}" data-tg-user-id="${uid}" onclick="openTelegramContactFromButton(this)" style="${btnStyle}background:rgba(56,189,248,0.14);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);">${uiText('💬 Чат')}</button>`;
             const la = Number(coord && coord.lat), ln = Number(coord && coord.lng);
             const navBtn = (Number.isFinite(la) && Number.isFinite(ln))
-                ? `<button data-nav-lat="${la}" data-nav-lng="${ln}" onclick="openMapNavigationFromButton(this)" style="${btnStyle}background:rgba(163,230,53,0.15);color:#a3e635;border:1px solid rgba(163,230,53,0.3);" data-i18n="ui.1012">🧭 Маршрут</button>`
+                ? `<button data-nav-lat="${la}" data-nav-lng="${ln}" onclick="openMapNavigationFromButton(this)" style="${btnStyle}background:rgba(170,178,240,0.15);color:#aab2f0;border:1px solid rgba(170,178,240,0.3);" data-i18n="ui.1012">🧭 Маршрут</button>`
                 : '';
             return `<div style="display:flex;gap:8px;margin-top:8px;min-width:180px;">${chatBtn}${navBtn}</div>`;
         }
@@ -5121,6 +5230,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             refreshOpenMapMyCrewStatusSheet();
             maybeOpenMatchSheet();
             hideSkeleton();
+            if (subscriptionsUpdated) finishWelcomeInit();
             // Повернення у вкладку / дія людини: оновити знак непрочитаного, не чекаючи наступного опитування.
             refreshChatUnread().catch(() => { });
         }
@@ -5173,7 +5283,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     // refresh subscriptions before any map-result banner is allowed
                     // to reopen from stale in-memory search state. While held, retry this
                     // read on the existing poll cycle; failure never fabricates an exit.
-                    if (S._finishedTripView || S.subscriptionSearchHeld) {
+                    // The first complete snapshot may arrive on the regular poll after a failed start.
+                    const resumeWelcome = welcomePendingFor === viewerId;
+                    if (S._finishedTripView || S.subscriptionSearchHeld || resumeWelcome) {
                         const subs = await api(`/api/v3/user/subscriptions?user_id=${S.userId}`, { silent: true });
                         if (readId !== acceptedHydrateRead || viewerId !== S.userId) return;
                         const previousSubscriptionApplyReadId = S._subscriptionApplyReadId;
@@ -5186,6 +5298,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         S.boardSubSet = new Set(S.subscriptions.map(s => String(s.direction_id)));
                         suppressManualSearchProposedMatch();
                         syncTerminalIdleState('poll');
+                        if (resumeWelcome && subscriptionsUpdated) finishWelcomeInit();
                         await renderBoard();
                     }
                     syncTerminalIdleState('poll');
@@ -5201,7 +5314,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
 
                     const newPendingRaw = JSON.stringify(S.pendingMatches);
                     if (oldPendingRaw !== newPendingRaw) updateBadges();
-                    let _pendingRefreshMap = false;
+                    let _pendingRefreshMap = resumeWelcome && !S.subscriptionsRefreshFailed;
                     if (oldTripId !== (S.activeTrip ? S.activeTrip.id : null) ||
                         oldStatus !== (S.activeTrip ? S.activeTrip.status : null) ||
                         wasStarted !== (S.activeTrip ? S.activeTrip.is_started : 0)) {
@@ -5553,7 +5666,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 return uiFmt('⚠️ {title} · посадка не відбулась', { title });
             }
             if (_isDriverRole(role)) return uiFmt('🚗 {title} · авто на карту', { title });
-            if (_isPassengerRole(role)) return uiFmt('👤 {title} · шукайте водія', { title });
+            if (_isPassengerRole(role)) return sub?.auto_match === false ? uiFmt('👤 {title} · шукайте водія', { title }) : `👤 ${title}`;      // the automatic search looks itself, and the strip below says so
             return `🧭 ${title}`;
         }
 
@@ -5611,6 +5724,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 return { label: uiFmt('🧭 {title} · переглядаєте подію', { title }), action: `openDirection(${viewedId})` };
             }
             // Стрічка очікування відкриває пошук там, де людина є, а не викидає з мапи в каталог (власник 2026-09-25).
+            if (!welcomeInEvent()) return { label: uiText('📌 Оберіть подію, щоб почати'), action: 'openStripSearch()' };
             if (_isDriverRole(S.userRole)) return { label: uiText('🚗 Водій · оберіть подію'), action: 'openStripSearch()' };
             if (_isPassengerRole(S.userRole)) return { label: uiText('👤 Попутник · оберіть подію'), action: 'openStripSearch()' };
             return { label: uiText('📌 Оберіть подію, щоб почати'), action: 'openStripSearch()' };
@@ -6181,6 +6295,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const help = bar.querySelector?.('#welcome-help-btn');
             bar.innerHTML = parts.join('');
             if (help) bar.appendChild(help);
+            if (typeof fitMapScopeBtn === 'function') fitMapScopeBtn();
         }
 
         // ─── OPEN CREW ───
@@ -6314,6 +6429,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             S.currentScreen = name;
             document.body.dataset.screen = name;   // DM-2026-11-04-001 r3.4: map-only controls in the top strip
             syncMapSearchPanelVisibility();
+            if (name !== 'explore') foldAutoSearchPanel();
+            renderMapModeStrip();
+            if (name === 'explore' && typeof titBackOnMap === 'function') titBackOnMap();
             if (S.screenHelpOpen) closeScreenHelp();
             closeBlockingSheetForScreen(name);
             document.querySelectorAll('.screen').forEach(el => {
@@ -6452,6 +6570,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // centre/zoom; only an explicit choice (🎯, a filter, another event) frames the map again. No timer.
             S.mapViewHeldByUser = false;
             const holdMapView = () => { S.mapViewHeldByUser = true; };
+            S.map.on('click', () => { if (document.body.classList.contains('welcome-open')) leaveWelcome(); });   // порожнє місце мапи закриває вітання; пін відкриває свою подію
             S.map.on('dragstart', holdMapView);
             const mapGestureEl = S.map.getContainer();
             mapGestureEl.addEventListener('wheel', holdMapView, { passive: true });
@@ -6841,7 +6960,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 const popupDirection = c.direction_title ? `<button type="button" class="map-popup-event" data-map-popup-event="${safeDirectionId}" onclick="openDirectionFromMap(${safeDirectionId})">${escapeHtml(c.direction_title)}<span aria-hidden="true"> ›</span></button>` : '';
                 const crewRosterHtml = renderMapCrewRoster(c);
                 const requestBtn = canRequest
-                    ? `<button onclick="requestJoin(${safeOrganizerId}, ${safeDirectionId}, { source: 'map', keepMapContext: true })" style="flex:1;padding:8px;border-radius:10px;background:rgba(163,230,53,0.15);color:#a3e635;border:1px solid rgba(163,230,53,0.3);font-weight:700;font-size:12px;cursor:pointer;">${uiText('🤝 Попросити місце')}</button>`
+                    ? `<button onclick="requestJoin(${safeOrganizerId}, ${safeDirectionId}, { source: 'map', keepMapContext: true })" style="flex:1;padding:8px;border-radius:10px;background:rgba(170,178,240,0.15);color:#aab2f0;border:1px solid rgba(170,178,240,0.3);font-weight:700;font-size:12px;cursor:pointer;">${uiText('🤝 Попросити місце')}</button>`
                     : '';
                 // Owner 06.11 (§1.8): the driver's chat is the 💬 in the driver's row of crewRosterHtml, not a wide button here.
                 // Owner 06.11 (docs/FRONTEND_SCREENS.md §1.7): on the own car «→ Подія» repeated the «📍 Подія» tile above the map;
@@ -7001,12 +7120,31 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return true;
         }
 
+        // Лінійні значки змісту події, одного почерку з будинком зібрань (власник 31.12.2026: смайлики незрозумілі й несучасні). Ключ: значок зі словника каталогу або рубрика.
+        const EVENT_SIGNS = {
+            '⛰️': 'M2.5 19.5 9 7l4.2 7.6L15.8 10l5.7 9.5zM6.9 11l2.1 1.4 1.9-1.6',
+            '🌊': 'M3 9.5c2-2.2 4-2.2 6 0s4 2.2 6 0 4-2.2 6 0M3 15.5c2-2.2 4-2.2 6 0s4 2.2 6 0 4-2.2 6 0',
+            '🌲': 'M12 3 7 9.5h2.4L5 16h14l-4.4-6.5H17zM12 16v5',
+            '🏕️': 'M12 4.5 3 20h18zM12 13l-3.6 7h7.2z',
+            '🏞️': 'M3 13.5 8.5 6l3.6 4.8L14.5 8l6.5 5.5M3 18.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+            '🚴': 'M9.8 16a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 0 1 7.6 0zM21.8 16a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 0 1 7.6 0zM6 16l3.6-6.8h5.2L18 16M9.6 9.2l3.2 6.8H6M8.2 6.6h2.8M14.8 9.2 13.6 6h2.8',
+            '⛷️': 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.8 12 7l2.5-2.2M9.5 19.2 12 17l2.5 2.2',
+            '🏗️': 'M7 21V4M3.5 21h7M3.5 7.5H20M7 4l9 3.5M7 4 3.5 7.5M17 7.5V13M15 13h4v3h-4z',
+            '🏭': 'M3 20V10.5l5 3.2v-3.2l5 3.2V5h3.5l1 8.5H21V20zM7 17h2M12 17h2',
+            '🌾': 'M12 21V6M12 6c-1.4-1.2-1.4-2.6 0-4 1.4 1.4 1.4 2.8 0 4zM12 11.5c0-2.4 1.6-3.8 4.2-3.8 0 2.6-1.6 3.8-4.2 3.8zM12 11.5c0-2.4-1.6-3.8-4.2-3.8 0 2.6 1.6 3.8 4.2 3.8zM12 17c0-2.4 1.6-3.8 4.2-3.8 0 2.6-1.6 3.8-4.2 3.8zM12 17c0-2.4-1.6-3.8-4.2-3.8 0 2.6 1.6 3.8 4.2 3.8z',
+            '📦': 'M4 8l8-4 8 4v8.5l-8 4-8-4zM4 8l8 4 8-4M12 12v8.5',
+            'leisure': 'M12 3.5V20a1.8 1.8 0 0 1-3.6 0M3.5 12.5a8.5 8.5 0 0 1 17 0zM8.6 12.5c.3-4.2 1.5-7.2 3.4-9 1.9 1.8 3.1 4.8 3.4 9',
+            'work': 'M4.5 8h15A1.5 1.5 0 0 1 21 9.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-9A1.5 1.5 0 0 1 4.5 8zM8.5 8V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V8M3 13h18M12 12v2.4',
+            'other': 'M5.5 5.5h13A1.5 1.5 0 0 1 20 7v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5zM4 10h16M8.5 3.2v4M15.5 3.2v4M12 12.4l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z',
+        };
+        function eventSign(key) {
+            return `<svg class="cat-line" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${EVENT_SIGNS[key]}"/></svg>`;
+        }
+
         function _eventMarkerEmoji(kind) {
             // Теократія — будинок зібрань без хреста: хрест суперечить Біблії (власник 2026-09-25).
             if (kind === 'theocracy') return '<svg class="pin-hall" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/><path d="M7 13h2v2H7zM15 13h2v2h-2z"/></svg>';
-            if (kind === 'leisure') return '🏖️';
-            if (kind === 'work') return '💼';
-            return '🎯';
+            return eventSign(kind === 'leisure' || kind === 'work' ? kind : 'other');
         }
 
         function _directionIdFromMapItem(item) {
@@ -7059,11 +7197,25 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 // А5: коли на карті «Схема збору», пін події в її кінці лишається за будь-якої лінзи.
                 const tripScheme = !!S.activeTrip && String(S.activeTrip.direction_id || '') === String(focusedDirId)
                     && shouldRenderCrewMembersOnMap(S.activeTrip);
-                if (eventFilter !== 'all' && eventFilter !== 'event' && !tripScheme && !eventChoiceStart()) return [];
+                const people = eventFilter === 'drivers' ? S.mapCrews : eventFilter === 'passengers' ? S.mapPassengers : [];
+                const nobody = !(people || []).some(k => String(k?.direction_id || '') === String(focusedDirId) && k?.lat != null && k?.lng != null);      // owner 31.12: an empty lens must not leave a dead map
+                if (eventFilter !== 'all' && eventFilter !== 'event' && !tripScheme && !eventChoiceStart() && !nobody) return [];
                 const point = eventPointForMapContext({ dirId: focusedDirId });
                 return point ? [point] : [];
             }
             return mapEventPointsForDiscovery();
+        }
+
+        // Останній тиждень до події: сім секцій по краю піна, щодня одна зникає, остання (сам день події) червона. Рахувати нічого не треба.
+        // Далі ніж тиждень пін чистий: на мапі це був би шум (власник 31.12.2026). Точну дату дає дотик, рядок у шторці й підпис.
+        function eventDateRing(point) {
+            const start = eventDateParts(point?.start_date) || eventDateParts(point?.end_date), end = eventDateParts(point?.end_date) || start;
+            if (!start) return '';
+            const at = p => Date.UTC(p.year, p.month - 1, p.day), d = new Date(), today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+            if (at(end) < today) return '';
+            const left = Math.max(0, Math.round((at(start) - today) / 86400000)), gap = .16;
+            const day = k => `<circle class="${k === 6 ? 'last' : 'arc'}" cx="17" cy="17" r="15.2" pathLength="7" stroke-dasharray="${1 - gap} 7" stroke-dashoffset="${-k}" transform="rotate(${(-90 + 180 * gap / 7).toFixed(2)} 17 17)"/>`;
+            return `<svg class="pin-days" data-days-left="${left}" viewBox="0 0 34 34" aria-hidden="true">${left > 6 ? '' : Array.from({ length: left + 1 }, (_, n) => day(6 - left + n)).join('')}</svg>`;
         }
 
         function renderEventPointsOnMap() {
@@ -7073,10 +7225,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 if (!dId || !Number.isFinite(Number(point.lat)) || !Number.isFinite(Number(point.lng))) return;
                 const kind = classifyNewsItem(point);
                 const title = point.title || point.direction_title || point.dir_title || uiFmt('Подія #{n}', { n: dId });
-                const markerLabel = escapeAttr(uiFmt('Подія: {title}', { title }));
+                const when = formatEventDateRange(point.start_date, point.end_date);
+                const markerLabel = escapeAttr(uiFmt('Подія: {title}', { title }) + (when ? ', ' + when : ''));   // хто не бачить кільця, чує дату
                 const icon = L.divIcon({
                     className: '',
-                    html: `<div class="map-pin map-pin-event map-pin-${escapeAttr(kind)}" role="button" aria-label="${markerLabel}">${_eventMarkerEmoji(kind)}</div>`,
+                    html: `<div class="map-pin map-pin-event map-pin-${escapeAttr(kind)}" role="button" aria-label="${markerLabel}">${itemIcon(point, kind, false)}${eventDateRing(point)}</div>`,
                     iconSize: [34, 34],
                     iconAnchor: [17, 17],
                     popupAnchor: [0, -25]
@@ -7096,6 +7249,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     marker.bindPopup(() => buildMapEventPreviewHtml(point, dId), { closeButton: true, maxWidth: 240, className: 'map-preview-popup', ...MAP_POPUP_PAN_OPTS });
                 }
                 marker.options.wtDirId = dId;
+                marker.on('click', () => { if (document.body.classList.contains('welcome-open')) { marker.closePopup?.(); localStorage.setItem('wt_welcome_seen', '1'); openDirection(dId); } });
                 S.eventMarkers.push(marker);
             });
             spreadOverlappingEventPins();
@@ -7122,6 +7276,19 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return formatEventDateRange(startRaw, endRaw);
         }
 
+        function mapPreviewWait(point) {
+            const start = eventDateParts(point?.start_date || point?.start_at || point?.starts_at);
+            if (!start) return '';
+            const end = eventDateParts(point?.end_date || point?.end_at || point?.ends_at) || start;
+            const d = new Date(), today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+            const at = p => Date.UTC(p.year, p.month - 1, p.day);
+            if (at(end) < today) return '';
+            const days = (at(start) - today) / 86400000;
+            if (days < 0) return uiText('вже триває');
+            if (days === 0) return typeof Intl.RelativeTimeFormat === 'function' ? new Intl.RelativeTimeFormat(S.lang || 'uk', { numeric: 'auto' }).format(0, 'day') : '';
+            return days === 1 ? uiText('завтра') : uiFmt('через {n} дн.', { n: days });
+        }
+
         function buildMapEventPreviewHtml(point, dId) {
             const kind = classifyNewsItem(point);
             const title = point.title || point.direction_title || point.dir_title || uiFmt('Подія #{n}', { n: dId });
@@ -7130,19 +7297,25 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // лише коли > 0. Поточний пошук і учасники — у повній картці («Детальніше»).
             const like = eventLikeState(point, dId);
             const likeBtn = `<button type="button" class="map-preview-like" aria-pressed="${like.liked ? 'true' : 'false'}" aria-label="${escapeAttr(eventLikeAriaLabel(like.count))}" onclick="toggleEventLike(this, ${Number(dId) || 0})">${eventLikeIconSvg()}<span class="map-preview-like-n">${like.count || ''}</span></button>`;
-            const rows = [];
             const when = formatMapPreviewWhen(point);
+            const where = String(point?.meeting_point || '').trim();
             const desc = String(point?.description || '').trim();
-            rows.push(`<div class="map-preview-row"><span>${when ? `📅 ${escapeHtml(String(when))}` : ''}</span>${likeBtn}</div>`);
-            if (desc) rows.push(`<div class="map-preview-row map-preview-desc">${escapeHtml(desc.slice(0, 120))}${desc.length > 120 ? '…' : ''}</div>`);
+            const wait = mapPreviewWait(point);
+            const rows = [];
+            if (when) rows.push(`<div class="map-preview-row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>${escapeHtml(when)}${wait ? ` <span class="map-preview-wait">· ${escapeHtml(wait)}</span>` : ''}</span></div>`);
+            if (where) rows.push(`<div class="map-preview-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span>${escapeHtml(where)}</span></div>`);
+            if (desc) rows.push(`<div class="map-preview-desc">${escapeHtml(desc.slice(0, 120))}${desc.length > 120 ? '…' : ''}</div>`);
             return `<div class="map-preview-card">
                 <div class="map-preview-hd k-${escapeAttr(kind)}">
-                    <div class="map-preview-ico">${itemIcon(point, kind, false)}</div>
+                    <div class="map-preview-ico" aria-hidden="true">${itemIcon(point, kind, false)}</div>
                     <div class="map-preview-ttl">${escapeHtml(title)}</div>
                 </div>
                 <div class="map-preview-bd">
                     ${rows.join('')}
+                </div>
+                <div class="map-preview-actions">
                     <button type="button" class="map-preview-btn" onclick="openDirectionFromMapPreview(${Number(dId) || 0})">${uiText('Детальніше')}</button>
+                    ${likeBtn}
                 </div>
             </div>`;
         }
@@ -9033,7 +9206,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             el.animate([{ scale: 1 }, { scale: 1.4 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
             for (let i = 0; i < 3; i++) {
                 const ring = document.createElement('div');
-                ring.style.cssText = `position:absolute;left:${b.left - h.left}px;top:${b.top - h.top}px;width:${b.width}px;height:${b.height}px;border-radius:50%;border:3px solid #a3e635;box-sizing:border-box;pointer-events:none;z-index:897;opacity:0;`;
+                ring.style.cssText = `position:absolute;left:${b.left - h.left}px;top:${b.top - h.top}px;width:${b.width}px;height:${b.height}px;border-radius:50%;border:3px solid #aab2f0;box-sizing:border-box;pointer-events:none;z-index:897;opacity:0;`;
                 host.appendChild(ring);
                 const go = ring.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(2.7)', opacity: 0 }], { duration: 1100, delay: i * 420, easing: 'ease-out' });
                 go.onfinish = go.oncancel = () => ring.remove();
@@ -9044,7 +9217,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         // No picture, a saved traffic or a calm mode: everything works without it. It asks the server nothing.
         if (typeof Image === 'function' && !signedUpCalm() && !navigator.connection?.saveData) setTimeout(() => { S._birdImage = new Image(); S._birdImage.src = 'bird.webp'; }, 3000);
         const titHome = () => {
-            const el = document.querySelector('#sub-bar [data-map-scope-toggle]'), b = el?.getBoundingClientRect();
+            const el = S.currentScreen === 'explore' ? document.querySelector('#sub-bar [data-map-scope-toggle]') : null, b = el?.getBoundingClientRect();
             return b && b.width > 20 && b.left > -b.width / 2 && b.left + b.width / 2 < innerWidth ? { x: b.left + b.width / 2, y: b.top - 14, top: b.top + 1, el } : null;
         };
         // The bed: made only when the picture is here and the phone allows movement. The button itself, its words and its action stay as they were.
@@ -9052,7 +9225,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const b = document.getElementById('welcome-help-btn');
             if (!b || b.classList.contains('bird-bed') || !S._birdImage?.complete || !S._birdImage.naturalWidth || signedUpCalm()) return;
             b.insertAdjacentHTML('beforeend', '<svg class="bed-egg" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1C4.600 1 1.500 7 1.500 12.200 1.500 16.500 4.300 19 8 19s6.500-2.500 6.500-6.800C14.500 7 11.400 1 8 1z" fill="#fbf4e6" stroke="#cdbb9c" stroke-width=".8"/><ellipse cx="5.800" cy="7.500" rx="1.700" ry="2.800" fill="#fff" opacity=".9" transform="rotate(18 5.800 7.500)"/><g fill="#b5674a"><circle cx="10.500" cy="6" r=".7"/><circle cx="11.800" cy="9.500" r=".9"/><circle cx="8.800" cy="11" r=".6"/><circle cx="5" cy="12.500" r=".8"/></g></svg><svg class="bed-nest" viewBox="0 0 34 17" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M2 5c1 8 7 11 15 11s14-3 15-11z" fill="#6b4a2b"/><path d="M1 5q16 6 32 0M3 9q14 6 28 0M7 13q10 4 20 0" stroke="#a9794a" stroke-width="1.6"/><path d="M4 4l5 8M12 6l4 9M22 6l-3 9M30 4l-5 8M0 7l5-3M34 7l-5-4" stroke="#d2a679" stroke-width="1"/></svg><i class="bed-bird" aria-hidden="true"></i>');
-            b.classList.add('bird-bed');
+            b.classList.add('bird-bed'); document.body.classList.add('bird-here');
         }
         const titBed = () => {
             const b = document.getElementById('welcome-help-btn'), r = b?.classList.contains('bird-bed') ? b.getBoundingClientRect() : null;
@@ -9127,7 +9300,18 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             el.id = 'living-tit';
             el.setAttribute('aria-hidden', 'true');
             el.style.cssText = `position:fixed;left:0;top:0;width:120px;height:120px;z-index:9000;pointer-events:none;will-change:transform;background:url(${S._birdImage.src}) 0 0/960px 480px no-repeat;`;
-            const sits = [[16, 240], [17, 420], [18, 320], [19, 90], [18, 360], [20, 560], [17, 300], [22, 170], [23, 160], [24, 130], [23, 150], [24, 180], [21, 460]], loop = sits.reduce((n, x) => n + x[1], 0);
+            // Owner 31.12: a living bird. The same small moves wherever it sits, on every page, and never twice in the same order: [picture, shortest, longest, how often].
+            // Now and then a wing for a moment, as birds do to keep the balance. Without a word: it only shows where to look.
+            const TIT_IDLE = [[17, 320, 950, 6], [18, 220, 640, 4], [21, 300, 760, 3], [16, 180, 460, 3], [19, 90, 240, 3], [20, 240, 620, 2], [22, 120, 260, 2], [23, 110, 230, 2], [24, 120, 260, 2]], WING = [[15, 70], [28, 100], [15, 80]];
+            let idle = [17, 0], more = [];
+            const still = now => {
+                if (now > idle[1]) {
+                    if (!more.length && Math.random() < .03) more = WING.map(w => [...w]);
+                    const next = more.shift(); if (next) idle = [next[0], now + next[1]];
+                    else { const can = TIT_IDLE.filter(k => k[0] !== idle[0]); let r = Math.random() * can.reduce((n, k) => n + k[3], 0); const k = can.find(k => (r -= k[3]) < 0) || can[0]; idle = [k[0], now + k[1] + Math.random() * (k[2] - k[1])]; }
+                }
+                return idle[0];
+            };
             let x = bed ? bed.x : home ? home.x : -70, y = bed ? bed.y : home ? home.y + 46 : 120, turn = 1, clip = home ? home.top : null, leg = null, size = bed ? .47 : 1, tilt = 0;
             const put = n => {
                 el.style.transform = `translate3d(${x - 60}px,${y - 60}px,0) scale(${turn * size}, ${size})${tilt ? ` translate(-2px,15px) rotate(${tilt}deg) translate(2px,-15px)` : ''}`;   // it bends around its own feet
@@ -9154,6 +9338,9 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         later(what === 'ask' ? 5200 : 4200, then);
                     });
                 },
+                // For the small scenes: one named movement with its own place, look and end. `at` tells where it is now.
+                act(how, to, ms, bow, then, more = {}) { tilt = 0; clip = null; start(how, to, ms, bow, then); Object.assign(leg, more); if (more.turn) turn = more.turn; },
+                at_() { return { x, y, size, how: leg?.how }; },
                 go(to, how = 'sit', then = null) {
                     tilt = 0;
                     const far = Math.hypot(to.x - x, to.y - y);
@@ -9249,12 +9436,18 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 try {
                     if (leg) {
                         const l = leg, t = now - l.at, g = Math.min(1, Math.max(0, t / l.ms)), left = l.ms * (1 - g);
-                        if (l.how === 'rest') { let r = t % loop, i = 0; while (r > sits[i][1]) r -= sits[i++][1]; put(sits[i][0]); if (tit.searching) {
+                        if (l.how === 'rest') { put(still(now)); if (tit.searching) {
                                 const nest = searchNest();
                                 if (!nest) tit.leave(); else { x = nest.x; y = nest.y; if (Date.now() > tit.next) { tit.next = Infinity; tit.act_(); } }          // it rides on the strip when the strip moves
                             } else if (tit.guest && tit.on) { const p = titSeat(tit.on); if (p) { x = p.x; y = p.y; } else { tit.guest = false; tit.home(); } }          // it rides when the card grows, and leaves with it
                             else if (t > 9000 && !document.getElementById('signed-up-card')) tit.home(); }   // never forgotten on the screen
                         
+                        else if (l.how === 'jump') { const u = g * g * (3 - 2 * g); x = l.from.x + (l.to.x - l.from.x) * u; y = l.from.y + (l.to.y - l.from.y) * u - Math.sin(Math.PI * u) * l.bow; size = l.from.size + ((l.small || l.from.size) - l.from.size) * u; put(g < .14 ? 20 : g < .24 ? 15 : g < .8 ? 17 : g < .92 ? 28 : 20); }      // folded wings, and one wing for the balance when it lands
+                        else if (l.how === 'nod' || l.how === 'cheer') {
+                            const p = l.seat(), h = l.how === 'cheer' ? Math.abs(Math.sin(Math.PI * t / 380)) : 0;
+                            if (!p) { tilt = 0; tit.guest = false; tit.home(); }
+                            else { x = p.x; y = p.y - h * 13 * size; tilt = l.how !== 'nod' || g > .92 ? 0 : l.mood === 'look' ? 11 * Math.sin(Math.PI * 2 * g) : l.mood === 'down' ? 24 * Math.sin(Math.PI * g) ** 2 : l.mood === 'curious' ? (g > .3 && g < .75 ? 13 : 0) : 0; put(l.how === 'cheer' ? h > .55 ? 15 : h > .3 ? 17 : 20 : t < 150 ? 20 : still(now)); if (g >= 1) { tilt = 0; y = p.y; } }
+                        }
                         else if (l.how === 'glad') { const h = Math.abs(Math.sin(Math.PI * t / 400)); y = l.to.y - h * 15; put(h > .3 ? 17 : 20); if (g >= 1) y = l.to.y; }
                         else if (l.how === 'perched') {
                             const p = searchNest() && titPlace(l.where);
@@ -9271,10 +9464,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                             if (!food) { tilt = 0; l.food && !tit.searching ? tit.home() : tit.leave(); }
                             else {
                                 x = food.x; y = food.y; turn = food.turn ?? -1;
-                                const beat = t < 350 ? -1 : (t - 350) / 330, n = Math.floor(beat), f = beat - n, down = beat < 0 || n > 4 || n === 2 ? 0 : Math.sin(Math.PI * Math.min(1, f * 1.25));   // two, a look around, two more
+                                const beat = t < 350 ? -1 : (t - 350) / 330, n = Math.floor(beat), f = beat - n, calm = (l.calm ||= l.soft ? titPick('peck', [[2], [1], [3], [1, 2], [2, 3], [0, 3], [1, 3]]) : [2]), down = beat < 0 || n > 4 || calm.includes(n) ? 0 : Math.sin(Math.PI * Math.min(1, f * 1.25));   // two, a look around, two more
                                 tilt = 56 * down;
                                 if (down > .93 && l.hit !== n) { l.hit = n; food.el.animate?.(l.soft ? [{ translate: '0 0' }, { translate: '0 2px' }, { translate: '0 0' }] : [{ transform: 'translateY(0)' }, { transform: 'translateY(2px) rotate(-6deg)' }, { transform: 'translateY(0)' }], { duration: 190, easing: 'ease-out' }); }
-                                put(down > .15 ? 20 : n === 2 ? 22 : 17);
+                                if (l.wing === undefined) l.wing = l.soft && Math.random() < .5 ? calm[0] : -1;
+                                put(down > .15 ? 20 : n === l.wing && f > .3 && f < .62 ? (f < .4 || f > .54 ? 15 : 28) : calm.includes(n) ? still(now) : 17);
                             }
                         }
                         else if (l.how === 'round' && !(t < 90)) {
@@ -9303,7 +9497,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         if (g >= 1 && l.how !== 'rest' && leg === l) {
                             if (l.how === 'away') { tit.end(); return; }
                             if (l.how === 'sit' || l.how === 'round') { size = 1; start('rest', { x, y }, 1e9, 0, null); }
-                            l.then?.();
+                            const then = l.then; l.then = null; then?.();      // once: a pause after a movement must not begin the next scene again at every frame
                         }
                     }
                 } catch (e) { tit.end(); revealMapScope(); return; }
@@ -9321,14 +9515,119 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         S._titShown = { at: 0 };
         // The greeting: the bird of the nest comes to the title, is glad, and stays till the first touch. It goes back to the nest, and the nest is where the help is.
         function greetWithTit() {
-            const title = () => document.querySelector('#sheet.open [data-welcome-title]'); let left = 40;
+            const title = () => { const t = document.querySelector('#sheet.open [data-welcome-title]'); return t && !t.offsetParent ? document.getElementById('sheet-handle') : t; }; let left = 40;
             const come = () => {
                 if (!title() || --left < 0) return;
                 if (S._tit || !S._birdImage?.complete || !S._birdImage.naturalWidth) { setTimeout(come, 250); return; }        // the picture comes three seconds after the start
                 makeTitBed(); const tit = releaseTit(true); if (!tit) return;
-                document.getElementById('living-tit').style.zIndex = 9003; tit.guest = true; tit.show('glad', title(), () => {});
+                document.getElementById('living-tit').style.zIndex = 9003; tit.guest = true; tit.on = null; titOnWelcome(tit);
             };
             setTimeout(come, 700);
+        }
+        // Owner 31.12, scene 1: on the welcome it pecks the letters of the title (the letters answer) and jumps over the buttons with folded wings. It never stands on words:
+        // a place is taken only when neither the bird nor its tail covers a letter, an arrow or the cross.
+        // A random choice that does not repeat the last two: one rule for every scene of the bird.
+        const titPick = (key, list) => { const was = (S._titWas ||= {})[key] || [], can = list.filter(x => !was.includes(x)), x = (can.length ? can : list)[Math.floor(Math.random() * (can.length || list.length))]; S._titWas[key] = [x, ...was].slice(0, Math.min(2, list.length - 1)); return x; };
+        const titSheetSize = () => innerHeight < 660 ? .58 : .72, TIT_ON_PIN = .62;      // so that it fits between two rows of words
+        const titInk = () => [...document.querySelectorAll('#sheet.open .welcome-words > *, #sheet.open .welcome-tile strong, #sheet.open .soon-row > *, #sheet.open .welcome-head > *')].filter(e => e.offsetParent).flatMap(e => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].map(k => ({ left: k.left, right: k.right, width: k.width, top: k.top + 3, bottom: k.bottom - 3 })); })      // the letters, not the box of the font
+            .concat([...document.querySelectorAll('#sheet.open .welcome-tile > svg, #welcome-close, #welcome-help')].map(e => e.getBoundingClientRect())).filter(r => r.width);
+        function titRoom(el, ink = titInk()) {
+            const b = el?.getBoundingClientRect(), z = titSheetSize(), room = [];
+            if (!b?.width) return room;
+            for (let x = b.left + 44; x < b.right - 44; x += 9) for (const turn of [1, -1]) {
+                const l = x - (turn > 0 ? 33 : 19) * z, r = x + (turn > 0 ? 19 : 33) * z, t = b.top - 35 * z, d = b.top + 12 * z;
+                if (!ink.some(k => l < k.right && r > k.left && t < k.bottom && d > k.top)) room.push({ dx: x - b.left, turn });
+            }
+            return room;
+        }
+        function titLetters(title) {
+            if (title && !title.querySelector('.tl')) {
+                const said = title.textContent.trim(), nodes = [], walk = document.createTreeWalker(title, NodeFilter.SHOW_TEXT); while (walk.nextNode()) nodes.push(walk.currentNode);
+                nodes.forEach(n => { const box = document.createElement('span'); box.setAttribute('aria-hidden', 'true'); for (const c of n.data) { if (/\s/.test(c)) box.append(c); else { const i = document.createElement('i'); i.className = 'tl'; i.textContent = c; box.append(i); } } n.replaceWith(box); });
+                title.setAttribute('role', 'heading'); title.setAttribute('aria-level', '2'); title.setAttribute('aria-label', said);      // a screen reader hears the words, not the letters
+            }
+            return title ? [...title.querySelectorAll('.tl')] : [];
+        }
+        function titOnWelcome(tit) {
+            const $ = q => document.querySelector('#sheet.open ' + q), z = titSheetSize(), alive = () => S._tit === tit && tit.guest && document.body.classList.contains('welcome-open');
+            const jump = (to, then) => { const a = tit.at_(), far = Math.hypot(to.x - a.x, to.y - a.y); tit.act('jump', to, Math.max(320, Math.min(500, 280 + far)), 11 + far * .07, () => alive() && then(), { small: z }); };
+            const strike = (all, i) => [[0, '5px', '-3px', 0], [1, '2px', '-1px', 70], [2, '1px', '0px', 130]].forEach(([d, down, up, wait]) => [...new Set([i - d, i + d])].forEach(k => all[k]?.animate([{ top: '0px' }, { top: down, color: d ? undefined : 'var(--accent)' }, { top: up }, { top: '0px' }].map(f => { if (f.color === undefined) delete f.color; return f; }), { duration: 430, delay: wait, easing: 'ease-out' })));
+            const spot = (all, i) => { const b = all[i]?.getBoundingClientRect(), stop = document.getElementById('welcome-close').getBoundingClientRect().left - 6; if (!b?.width) return null; const at = b.left + b.width / 2, side = at + (38 + 19) * z < stop ? 1 : -1; return { x: at + side * 38 * z, y: b.top - 14 * z - 3, turn: -side, el: { animate: () => strike(all, i) } }; };
+            let last = -9, done = 0, lost = false;
+            const moved = () => { if (!lost && alive()) { lost = true; setTimeout(() => { lost = false; next(0); }, 40); } return alive() ? tit.at_() : null; };      // the rows were changed under it: it looks for a new place at once
+            const letters = () => {
+                const all = titLetters($('[data-welcome-title]')).filter(e => e.offsetParent), line = Math.min(...all.map(e => e.getBoundingClientRect().top)), good = all.map((e, i) => i).filter(i => all[i].getBoundingClientRect().top < line + 5 && /[\p{L}]/u.test(all[i].textContent) && Math.abs(i - last) > 2 && spot(all, i).x > 40);
+                if (!good.length) return false;
+                const i = last = good[Math.floor(Math.random() * good.length)], to = spot(all, i);
+                jump(to, () => tit.act('peck', to, 2300, 0, () => next(500), { food: () => { const b = spot(all, i) || moved(); return b && { turn: to.turn, el: {}, ...b }; }, soft: true, turn: to.turn })); return true;
+            };
+            const button = () => {
+                const tiles = [...document.querySelectorAll('#sheet.open .welcome-tile, #sheet.open .soon-row')], ink = titInk(), from = tit.at_(), can = tiles.map(el => ({ el, room: titRoom(el, ink) })).filter(k => k.room.length && Math.abs(k.el.getBoundingClientRect().top - 14 * z - from.y) > 4);
+                if (!can.length) return false;
+                const { el, room } = can[Math.floor(Math.random() * can.length)], r = room[Math.floor(Math.random() * room.length)], seat = () => { const b = el.getBoundingClientRect(); return b.width && el.isConnected ? { x: b.left + r.dx, y: b.top - 14 * z } : moved(); };
+                jump(seat(), () => { el.animate?.([{ translate: '0 0' }, { translate: '0 2px' }, { translate: '0 0' }], { duration: 210, easing: 'ease-out' }); tit.act('nod', seat(), 1100 + Math.random() * 2300, 0, () => next(0), { seat, mood: titPick('seat', ['look', 'still', 'down', 'curious']), turn: r.turn }); }); return true;
+            };
+            const next = ms => setTimeout(() => {
+                if (!alive()) return;
+                const scene = done++ % 6 < 2 ? [letters, button] : [button, letters];      // two letters, then a walk over the buttons: it seldom crosses the words
+                if (!scene.some(f => f())) { const p = tit.at_(); tit.act('nod', p, 4000, 0, () => next(0), { seat: () => alive() && p, mood: 'tail' }); }
+            }, done < 9 ? ms : ms + 4200);                         // after a while nobody needs the show: calmer
+            const first = $('[data-welcome-title]'), seen = first?.offsetParent ? first : $('.welcome-tile, .soon-row'); if (!seen) { tit.guest = false; tit.home(); return; }
+            const all = first?.offsetParent ? titLetters(first) : [], line = all.filter(e => e.getBoundingClientRect().top < all[0].getBoundingClientRect().top + 5), land = all.length ? spot(all, Math.max(0, line.length - 4)) : (() => { const r = titRoom(seen).pop(), b = seen.getBoundingClientRect(); return r ? { x: b.left + r.dx, y: b.top - 14 * z } : { x: b.left + b.width * .8, y: b.top - 14 * z }; })();
+            tit.act('perch', land, 1000, 30, () => alive() && next(250), { small: z });
+        }
+        // Scene 2: the sheet has closed over the map. It flies to the event on the screen that begins first, then to its neighbour, each time in another mood, and goes to the nest.
+        // The map is never moved for it. The ring of the event draws itself anew: that is how one sees that the ring counts the days.
+        function titEventsInView() {
+            const m = document.getElementById('map')?.getBoundingClientRect(), lens = document.querySelector('.map-top-stack')?.getBoundingClientRect(); if (!m) return [];
+            const top = Math.max(m.top, lens?.height ? lens.bottom : 0) + 24;
+            const on = (S.eventMarkers || []).map(k => { const el = k.getElement?.(), b = el?.getBoundingClientRect(), left = Number(el?.querySelector('.pin-days')?.dataset.daysLeft ?? NaN); return { id: Number(k.options.wtDirId), left, b, x: b ? b.left + b.width / 2 : 0, y: b ? b.top + b.height / 2 : 0, el }; })
+                .filter(k => k.b?.width && Number.isFinite(k.left) && k.b.top > top && k.b.bottom < Math.min(m.bottom, innerHeight) - 8 && k.b.left > 20 && k.b.right < innerWidth - 20 && k.el.contains(document.elementFromPoint(k.x, k.y)));
+            const first = on.sort((a, b) => a.left - b.left)[0]; if (!first) return [];
+            const near = on.filter(k => k !== first).sort((a, b) => Math.hypot(a.x - first.x, a.y - first.y) - Math.hypot(b.x - first.x, b.y - first.y))[0];
+            return near ? [first, near] : [first];
+        }
+        // Owner 31.12: whoever comes back to the map from another tab is not left with a sleeping bird and a still picture. In an event the search strip has its own bird.
+        function titBackOnMap(tries = 4) {
+            clearTimeout(S._titBack);
+            S._titBack = setTimeout(() => {
+                if (S.currentScreen !== 'explore' || !S.map || isSheetOpen() || S.activeTrip || welcomeInEvent() || S._tit) return;
+                const soon = nearestWelcomeEvents(), again = () => { if (tries > 0) titBackOnMap(tries - 1); };
+                if (!soon.length) { again(); return; }
+                if (titEventsInView()[0]?.id !== Number(soon[0].direction_id) && !S.mapViewHeldByUser) fitWelcomeEvents(soon, 88, 60);
+                setTimeout(() => { if (titEventsInView().length) titAfterWelcome(); else again(); }, 420);
+            }, 700);
+        }
+        function titAfterWelcome() {
+            const free = S.currentScreen === 'explore' && !isSheetOpen() && !S.activeTrip && !document.querySelector('.leaflet-popup'), stops = free ? titEventsInView() : [];
+            const tit = stops.length ? S._tit || releaseTit(true) : S._tit;
+            if (!tit || tit.searching) return;
+            if (!stops.length) { tit.guest = false; tit.home(); return; }
+            tit.guest = true; tit.on = null;
+            const z = TIT_ON_PIN, pin = id => (S.eventMarkers || []).find(k => Number(k.options.wtDirId) === id)?.getElement?.()?.querySelector('.map-pin'), here = () => S._tit === tit && tit.guest && !isSheetOpen() && S.currentScreen === 'explore';
+            const seat = (id, a = -90) => () => { const b = here() && pin(id)?.getBoundingClientRect(); return b?.width ? { x: b.left + b.width / 2 + Math.cos(a * Math.PI / 180) * 17, y: b.top + b.height / 2 + Math.sin(a * Math.PI / 180) * 17 - 14 * z } : null; };
+            const home = () => { if (S._tit === tit && tit.guest) { tit.guest = false; tit.home(); } }, beat = (el, f, n = 1) => el?.animate?.(f, { duration: 380, iterations: n, easing: 'ease-out' });
+            const moods = {
+                look: (id, then) => tit.act('nod', seat(id)(), 1700 + Math.random() * 900, 0, then, { seat: seat(id), mood: titPick('seat', ['look', 'down', 'curious']) }),
+                round: (id, then) => { const side = Math.random() < .5 ? 1 : -1; tit.act('nod', seat(id)(), 900, 0, () => tit.act('nod', seat(id)() || tit.at_(), 1000, 0, then, { seat: seat(id), mood: 'curious', turn: -side }), { seat: seat(id), mood: 'curious', turn: side }); },
+                glad: (id, then) => { beat(pin(id), [{ scale: 1 }, { scale: 1.13 }, { scale: 1 }], 3); tit.act('cheer', seat(id)(), 1140, 0, () => moods.tail(id, then), { seat: seat(id) }); },
+                tail: (id, then) => tit.act('nod', seat(id)(), 1300, 0, then, { seat: seat(id), mood: 'tail' }),
+                peck: (id, then) => { const at = seat(id, -32), food = () => { const p = at(); return p && { ...p, turn: -1, el: { animate: () => beat(pin(id), [{ rotate: '0deg' }, { rotate: '-9deg' }, { rotate: '5deg' }, { rotate: '0deg' }]) } }; }; tit.act('jump', at(), 340, 12, () => here() && food() ? tit.act('peck', at(), 2300, 0, then, { food, soft: true, turn: -1 }) : home(), { small: z }); },
+                walk: (id, then) => { const way = Math.random() < .5 ? [-25, -90, -155, -90] : [-155, -90, -25, -90]; const go = k => { const to = k < way.length && seat(id, way[k])(); if (!to) { k < way.length ? home() : then(); return; } tit.act('jump', to, 330, 11, () => tit.act('nod', to, 240, 0, () => go(k + 1), { seat: seat(id, way[k]), mood: 'up' }), { small: z }); }; go(0); },
+            };
+            const pick = stops.map(() => titPick('event', Object.keys(moods).filter(k => k !== 'tail')));
+            S._titMoods = [];
+            const visit = k => {
+                const id = stops[k]?.id, to = id && seat(id)(); if (!to) { home(); return; }
+                const a = tit.at_();
+                tit.act('perch', to, Math.max(820, Math.min(1700, 640 + Math.hypot(to.x - a.x, to.y - a.y) * 2.4)), 34, () => {
+                    const days = pin(id)?.querySelector('.pin-days');      // the days turn into their place, and the red one answers: that is the start
+                    days?.animate?.([{ rotate: '-70deg', opacity: .25 }, { rotate: '0deg', opacity: 1 }], { duration: 850, easing: 'cubic-bezier(.2,.8,.3,1)' });
+                    days?.querySelector('.last')?.animate?.([{ opacity: 1 }, { opacity: .15 }, { opacity: 1 }], { duration: 420, delay: 850, iterations: 2 });
+                    S._titMoods.push([id, pick[k]]); moods[pick[k]](id, () => k + 1 < stops.length ? visit(k + 1) : home());
+                }, { small: z });
+            };
+            visit(0);
         }
         const TIT_NEEDS = [{"key": "claim", "seat": "#map-trip-dock", "do": "ask", "wait": 3, "fresh": 0, "always": true}, {"key": "missed", "seat": "#map-trip-dock", "do": "ask", "wait": 5, "fresh": 0, "always": true}, {"key": "cancel", "seat": "#map-trip-dock", "do": "ask", "wait": 5, "fresh": 60, "always": true}, {"key": "atcar", "seat": "#map-trip-dock", "do": "look", "wait": 3, "fresh": 0, "always": true}, {"key": "question", "seat": "#handshake-panel", "do": "ask", "wait": 5, "fresh": 0, "always": true}, {"key": "go", "seat": "#map-trip-dock .btn-primary", "do": "look", "wait": 5, "fresh": 60, "always": false}, {"key": "finish", "seat": "#map-trip-dock", "do": "ask", "wait": 5, "fresh": 60, "always": true}, {"key": "rate", "seat": "#sub-bar .sub-bar-pending", "do": "look", "wait": 9, "fresh": 0, "always": false}, {"key": "ask", "seat": "popup", "do": "look", "wait": 9, "fresh": 0, "always": false}, {"key": "pin", "seat": "pin", "do": "look", "wait": 9, "fresh": 0, "always": false}, {"key": "scope", "seat": "scope", "do": "peck", "wait": 9, "fresh": 0, "always": false}];
         const titFood = el => { const b = el?.getBoundingClientRect(); if (!b?.width || b.top < 20 || b.bottom > innerHeight) return null; const at = b.left + Math.min(b.width * .5, 90), right = at + 38 + 44 < innerWidth; return { x: at + (right ? 38 : -38), y: b.top - 14, turn: right ? -1 : 1, el }; };
@@ -9361,7 +9660,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const shown = S._titShown, since = {};
             document.addEventListener('pointerdown', e => {
                 touched = Date.now();
-                if (S._tit?.guest) { S._tit.guest = false; S._tit.home(); }
+                if (S._tit?.guest && !document.body.classList.contains('welcome-open')) { S._tit.guest = false; S._tit.home(); }      // the welcome sends it on by itself
                 S._tit?.back?.();
                 const need = titNextStep(), key = need && (need.key === 'pin' ? e.target.closest?.('.map-pin-crew:not(.map-pin-mine), .map-pin-passenger') : need.el.contains(e.target)) ? need.key : null;
                 if (key) try { const known = titKnown(); known[key] = (known[key] || 0) + 1; localStorage.setItem('wt_tit_known', JSON.stringify(known)); } catch (x) { /* a private window: it only forgets */ }
@@ -9458,7 +9757,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 <div style="margin-top:8px;font-size:26px;line-height:1.15;font-weight:800;">${escapeHtml(uiText(isDriver ? 'Авто на мапі' : 'Ви на мапі'))}</div>
                 <div style="margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;line-height:1.25;font-weight:700;">${from ? place(isDriver ? '🚗' : '👤', from) + '<i style="flex:0 1 46px;min-width:22px;border-top:3px dashed #8b5cf6;"></i>' : ''}${place('🎯', ctx.title || '')}</div>
                 <div style="margin-top:6px;font-size:15px;color:var(--text-secondary);">${[when, seats].filter(Boolean).map(escapeHtml).join(' · ')}</div>
-                <div style="margin-top:16px;padding:11px 12px;border-radius:14px;background:rgba(163,230,53,.10);font-size:15px;line-height:1.3;font-weight:600;">${people.length ? (isDriver ? '👤 ' : '🚗 ') : ''}${escapeHtml(who)}${near ? `<div style="margin-top:2px;font-size:14px;font-weight:500;color:var(--text-secondary);">${escapeHtml(near)}</div>` : ''}</div>`;
+                <div style="margin-top:16px;padding:11px 12px;border-radius:14px;background:rgba(170,178,240,.10);font-size:15px;line-height:1.3;font-weight:600;">${people.length ? (isDriver ? '👤 ' : '🚗 ') : ''}${escapeHtml(who)}${near ? `<div style="margin-top:2px;font-size:14px;font-weight:500;color:var(--text-secondary);">${escapeHtml(near)}</div>` : ''}</div>`;
             veil.onpointerdown = card.onclick = () => closeSignedUpCard(true);
             host.append(veil, card);
             frameSignedUp(dirId);
@@ -9888,6 +10187,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (!safeDirId) return;
             if (hasHandshakeActionSurface()) return;
             const isDriver = _isDriverRole(S.userRole);
+            if (!S.mapResultCollapseTouched) { S.mapResultCollapsed = S.mapResultCollapseTouched = true; persistCriticalState(); }   // owner 31.12: folded from the start, like the manual search
             const own = isDriver ? ownOutingForSearch(safeDirId) : null, ownKey = ownOutingSearchKey(own);
             const panel = document.getElementById('map-result-panel');
             const meta = panel && panel._mapResultMeta;
@@ -10183,7 +10483,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const creatorRole = String(dir?.creator_id || '') !== String(S.userId || '') ? normalizeRole(dir?.creator_role) : '';
             const suggestion = creatorRole === 'driver' ? uiText('Організатор — водій. Можна обрати «Шукаю місце».')
                 : creatorRole === 'client' ? uiText('Організатор шукає місце. Можна обрати «Можу взяти людей».') : '';
-            return `<div data-invite-first-participant="true" class="sheet-sub" style="display:flex;align-items:center;gap:12px;padding:12px;margin:10px 0 12px;border-radius:12px;background:rgba(163,230,53,0.06);border:1px solid rgba(163,230,53,0.2);"><div style="flex:1;min-width:0;"><div style="font-weight:700;color:var(--text-primary);">Ви можете стати першим учасником.</div>${suggestion ? `<div style="margin-top:6px;">${escapeHtml(suggestion)} Це лише пропозиція — обидві ролі доступні.</div>` : ''}</div>${contactButton}</div>`;
+            return `<div data-invite-first-participant="true" class="sheet-sub" style="display:flex;align-items:center;gap:12px;padding:12px;margin:10px 0 12px;border-radius:12px;background:rgba(170,178,240,0.06);border:1px solid rgba(170,178,240,0.2);"><div style="flex:1;min-width:0;"><div style="font-weight:700;color:var(--text-primary);">Ви можете стати першим учасником.</div>${suggestion ? `<div style="margin-top:6px;">${escapeHtml(suggestion)} Це лише пропозиція — обидві ролі доступні.</div>` : ''}</div>${contactButton}</div>`;
         }
 
         function openDirectionInviteSheet(dirId, dir, data = {}, options = {}) {
@@ -10205,7 +10505,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const proof = directionInviteSocialProof(dirMeta, orgs, data?.event_summary);
             const topDrivers = eventDriverRosterHtml(orgs, safeDirId, { compact: true });
             const contactButton = creatorId && !isMyDir
-                ? `<button class="btn btn-secondary" data-invite-organizer-chat="true" aria-label="Чат з організатором" style="flex-shrink:0;width:auto;min-height:44px;padding:8px 12px;border-radius:10px;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.3);color:var(--accent);font-size:12px;box-shadow:none;white-space:nowrap;" data-tg-username="${escapeAttr(creatorUsername)}" data-tg-user-id="${parseInt(creatorId, 10) || 0}" onclick="openTelegramContactFromButton(this)">${uiText('💬 Чат')}</button>`
+                ? `<button class="btn btn-secondary" data-invite-organizer-chat="true" aria-label="Чат з організатором" style="flex-shrink:0;width:auto;min-height:44px;padding:8px 12px;border-radius:10px;background:rgba(170,178,240,0.12);border:1px solid rgba(170,178,240,0.3);color:var(--accent);font-size:12px;box-shadow:none;white-space:nowrap;" data-tg-username="${escapeAttr(creatorUsername)}" data-tg-user-id="${parseInt(creatorId, 10) || 0}" onclick="openTelegramContactFromButton(this)">${uiText('💬 Чат')}</button>`
                 : '';
             const joinArgs = options?.source === 'map' ? `${safeDirId}, 'map'` : `${safeDirId}`;
             const activeSub = (S.subscriptions || []).find(s => String(s.direction_id || s.id || '') === String(safeDirId));
@@ -10258,7 +10558,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         <div style="font-size:11px;color:var(--text-muted);font-weight:800;text-transform:uppercase;">Люди</div>
                         <div style="font-size:13px;font-weight:800;color:var(--text-primary);margin-top:3px;">${escapeHtml(proof.participantLine)}</div>
                     </div>
-                    <div style="padding:10px;border-radius:8px;background:rgba(163,230,53,0.08);border:1px solid rgba(163,230,53,0.22);">
+                    <div style="padding:10px;border-radius:8px;background:rgba(170,178,240,0.08);border:1px solid rgba(170,178,240,0.22);">
                         <div style="font-size:11px;color:var(--text-muted);font-weight:800;text-transform:uppercase;">Машини</div>
                         <div style="font-size:13px;font-weight:800;color:var(--text-primary);margin-top:3px;">${escapeHtml(proof.driverLine)}</div>
                     </div>
@@ -10589,18 +10889,29 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             strip.innerHTML = '';
             const placed = document.querySelector('#sub-bar [data-map-scope-toggle]');
             const html = mapScopeToggleHtml();
-            if (placed && html) placed.outerHTML = html;
+            if (placed && html) { placed.outerHTML = html; if (typeof fitMapScopeBtn === 'function') fitMapScopeBtn(); }
             else if (!!placed !== !!html) renderSubBar();
         }
 
         function mapScopeToggleHtml() {
             // the map scope button («Ви в події» / «🌐 Загальна»), only in a subscription context (not during a trip)
             if (!renderMapModeStrip(true)) return '';
-            const isSub = S.mapScope !== 'all';
-            return `<button class="map-scope-btn ${isSub ? 'scope-sub' : ''}" data-map-scope-toggle="true" onclick="toggleMapScope()" type="button">${isSub ? uiText('Ви в події') : uiText('🌐 Загальна')}</button>`;
+            const isSub = S.mapScope !== 'all' || S.currentScreen !== 'explore';      // owner 31.12: the same button on every tab; the whole map is a matter of the map only
+            const words = isSub ? uiText('Ви в події') : uiText('🌐 Загальна');
+            const sign = isSub ? '<path d="M12 21.500C8 17 5 13.500 5 9.800A7 7 0 0 1 19 9.800C19 13.500 16 17 12 21.500Z"/><path d="M9 9.800L11.200 12L15.200 8"/>' : '<circle cx="12" cy="12" r="9"/><path d="M3 12H21M12 3C15 6 15 18 12 21M12 3C9 6 9 18 12 21"/>';
+            return `<button class="map-scope-btn ${isSub ? 'scope-sub' : ''}" data-map-scope-toggle="true" onclick="toggleMapScope()" type="button" title="${escapeAttr(words)}"><svg viewBox="0 0 24 24" aria-hidden="true">${sign}</svg><span>${words}</span></button>`;
+        }
+
+        function fitMapScopeBtn() {
+            const bar = document.getElementById('sub-bar'), b = bar?.querySelector?.('[data-map-scope-toggle]');
+            if (!b?.getClientRects?.().length) return;
+            b.classList.remove('icon-only');
+            const first = bar.firstElementChild;
+            b.classList.toggle('icon-only', first.scrollWidth > first.clientWidth + 1 || bar.scrollWidth > bar.clientWidth + 1);
         }
 
         function toggleMapScope() {
+            if (S.currentScreen !== 'explore') { S.mapScope = 'sub'; switchScreen('explore'); focusActiveMapContext(); return; }      // from another tab: to the map of my event
             S.mapScope = (S.mapScope === 'all') ? 'sub' : 'all';
             // Скидаємо активні фільтри, щоб стара вибірка не ховала піни в новому режимі
             S.mapEventFilter = 'all';
@@ -10964,7 +11275,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 }
                 return `<div class="news-person"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(uiText(status || 'Учасник'))}</span></div>`;
             }).join('');
-            host.innerHTML = list || escapeHtml(uiText('Список поки порожній'));
+            host.innerHTML = list || (document.querySelector('#news-feed > .empty') ? '' : escapeHtml(uiText('Список поки порожній')));
         }
 
         function renderNewsEventCards(events) {
@@ -11033,7 +11344,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                         <div id="news-v2-people-${id}" style="display:none;margin-top:5px;"></div>
                         <div id="news-v2-action-${id}" style="display:${isOpen ? 'block' : 'none'};margin-top:8px;">
                             <button type="button" class="news-card-action" onclick="openDirection(${id});"
-                                style="padding:8px 12px;border-radius:9px;border:0;background:var(--accent);color:#081018;font-weight:800;cursor:pointer;">${uiText('Відкрити подію')}</button>
+                                style="padding:8px 12px;border-radius:9px;border:0;background:var(--accent-fill);color:var(--accent-ink);font-weight:800;cursor:pointer;">${uiText('Відкрити подію')}</button>
                         </div>
                     </div>
                 </article>`;
@@ -12261,7 +12572,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             if (more) more.hidden = !open;
             if (chevron) {
                 chevron.setAttribute('aria-expanded', open ? 'true' : 'false');
-                chevron.textContent = open ? '▴' : '▾';
+                chevron.textContent = (chevron.dataset.organizerLabel ? chevron.dataset.organizerLabel + ' ' : '') + (open ? '▴' : '▾');
             }
         }
 
@@ -12478,7 +12789,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 for (const raw of list.split(' ')) {
                     const stem = _catalogWords(raw.replace('*', ''))[0] || '';
                     const prefix = raw.endsWith('*');
-                    if (stem && words.some(w => (prefix ? w.startsWith(stem) : w === stem))) return icon;
+                    if (stem && words.some(w => (prefix ? w.startsWith(stem) : w === stem))) return eventSign(icon);
                 }
             }
             return '';
@@ -13264,10 +13575,11 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // (уточнення власника до рішення 2026-10-15: один рядок, не прибрано); в учасника організатор і чат події —
             // у частині, що розгортається (окремої гармошки «Про подію» більше немає).
             const bannerMore = isSub ? `${creatorContactBlock}${eventChatButton}` : '';
+            const organizerLabel = isSub && creatorId && !isMyDir ? uiText('Організатор') : '';
             const bannerDesc = desc
                 ? `<div class="event-banner-desc is-clamped" data-event-banner-desc><div class="event-banner-desc-label">${uiText('Опис події')}</div><div class="event-banner-desc-text" style="white-space:pre-wrap;">${escapeHtml(desc)}</div></div>`
-                : (bannerMore.trim() ? `<div class="event-banner-desc">${uiText('Про подію')}</div>` : '');
-            const bannerRow = bannerDesc ? `<div class="event-banner-row">${bannerDesc}<button type="button" class="event-banner-chevron" data-event-banner-chevron aria-expanded="false" aria-label="${escapeAttr(uiText('Про подію'))}" onclick="toggleEventBanner(${peopleId}, event)">▾</button></div>` : '';
+                : (bannerMore.trim() && !organizerLabel ? `<div class="event-banner-desc">${uiText('Про подію')}</div>` : '');
+            const bannerRow = bannerDesc || organizerLabel ? `<div class="event-banner-row">${bannerDesc}<button type="button" class="event-banner-chevron" data-event-banner-chevron${organizerLabel ? ` data-organizer-label="${escapeAttr(organizerLabel)}"` : ''} aria-expanded="false" aria-label="${escapeAttr(organizerLabel || uiText('Про подію'))}" onclick="toggleEventBanner(${peopleId}, event)">${organizerLabel ? escapeHtml(organizerLabel) + ' ' : ''}▾</button></div>` : '';
             const bannerBodyInner = bannerRow + (isSub ? (bannerMore.trim() ? `<div data-event-banner-more hidden>${bannerMore}</div>` : '') : creatorContactBlock);
             const bannerBody = bannerBodyInner.trim() ? `<div class="event-banner-body">${bannerBodyInner}</div>` : '';
             // Owner 07.11 (DM-2026-11-07-004, «Так, прибери»): a member's card has no point button — it opened the generic
@@ -13370,6 +13682,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 return false;
             }
 
+            if (S.directionDetailsCache) delete S.directionDetailsCache[dirId];      // the number of people was read before this person came in
             // Show notification if direction was switched
             const switchedFrom = resp?.data?.switched_from;
             if (switchedFrom) {
@@ -13427,6 +13740,33 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             return true;
         }
 
+        // Pull to the end to agree: act() answers true when it is done. Let go earlier and it goes back. A touch only shows the way.
+        function slideYesHtml(id, words, help) {
+            return `<div class="slide-yes"><i></i><span>${words}</span><button type="button" id="${id}" aria-label="${escapeAttr(help)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L12 12L6 18M13 6L19 12L13 18"/></svg></button></div>`;
+        }
+        function bindSlideYes(id, act) {
+            const knob = document.getElementById(id), track = knob?.parentElement, fill = track?.querySelector('i');
+            if (!track) return;
+            let pull = null, keys = 0;
+            const room = () => track.clientWidth - knob.offsetWidth - 4;
+            const place = (x, soft) => { knob.style.transition = fill.style.transition = soft ? 'all .22s ease-out' : 'none'; knob.style.transform = `translateX(${x}px)`; fill.style.width = `${x + 48}px`; };
+            const end = async x => {
+                if (x < room() * .92) { place(0, true); return; }
+                place(room()); knob.disabled = true;
+                if (await act() !== true && knob.isConnected) { knob.disabled = false; place(0, true); }
+            };
+            knob.onpointerdown = e => { if (!e.isPrimary || knob.disabled) return; e.preventDefault(); pull = { id: e.pointerId, from: e.clientX, x: 0 }; knob.setPointerCapture?.(e.pointerId); };
+            knob.onpointermove = e => { if (pull?.id !== e.pointerId) return; pull.x = Math.min(room(), Math.max(0, e.clientX - pull.from)); place(pull.x); };
+            knob.onpointerup = e => {
+                if (pull?.id !== e.pointerId) return;
+                const x = pull.x; pull = null; end(x);
+                if (x < 4 && !signedUpCalm()) knob.animate?.([{ translate: '0' }, { translate: '22px' }, { translate: '0' }], { duration: 520, easing: 'ease-in-out' });
+            };
+            knob.onpointercancel = () => { pull = null; place(0, true); };
+            knob.onkeydown = e => { if (e.key !== 'ArrowRight' || knob.disabled) return; e.preventDefault(); keys = Math.min(room(), keys + room() / 12); place(keys); if (keys >= room()) { keys = 0; end(room()); } };
+            knob.onkeyup = () => { keys = 0; if (!knob.disabled) place(0, true); };
+        }
+
         function confirmLeaveDirection(dirId) {
             const safeDirId = parseInt(dirId, 10) || 0;
             if (!safeDirId) return Promise.resolve(false);
@@ -13438,19 +13778,13 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     <div class="sheet-title">${uiText('🚪 Вийти з події?')}</div>
                     <div class="sheet-sub">${uiHtml('Ви залишите «{title}». Підписка, точка на карті та активні запити будуть скасовані. Це не те саме, що зупинити автопошук.', { title })}</div>
                     <div class="sheet-actions">
-                        <button class="btn btn-danger" id="confirm-leave-direction-yes" data-i18n="ui.930">Так, вийти з події</button>
+                        ${slideYesHtml('confirm-leave-direction-yes', uiText('Потягніть, щоб вийти'), uiText('Потягніть праворуч або тримайте стрілку праворуч, щоб вийти'))}
                         <button class="btn btn-secondary" id="confirm-leave-direction-no" data-i18n="ui.931">Залишитись у події</button>
                     </div>
                 `);
                 requestAnimationFrame(() => {
-                    const yes = document.getElementById('confirm-leave-direction-yes');
                     const no = document.getElementById('confirm-leave-direction-no');
-                    if (yes) yes.onclick = async () => {
-                        yes.disabled = true;
-                        yes.textContent = uiText('Виходимо…');
-                        const ok = await unsubscribeDir(safeDirId);
-                        resolve(ok === true);
-                    };
+                    bindSlideYes('confirm-leave-direction-yes', async () => { const ok = await unsubscribeDir(safeDirId); resolve(ok === true); return ok === true; });
                     if (no) no.onclick = () => { closeSheet(); resolve(false); };
                 });
             });
@@ -15050,7 +15384,6 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             const activeSub = S.subscriptions?.[0] || null;
             const dirId = activeSub?.direction_id ?? activeSub?.id ?? 0;
             const manualSearchMode = activeSub?.auto_match === false;
-            const searchModeLabel = manualSearchMode ? uiText('📍 Ручний пошук') : uiText('✨ Автопошук');
             stopLocationTracking();
 
             if (S.subscriptions && S.subscriptions.length > 0) {
@@ -15080,7 +15413,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                                 + safeCount(eventSummary.passengers_without_seat ?? eventSummary.passengers_waiting)
                                 + safeCount(eventSummary.passengers_pending)
                             : Math.max(0, organizers.length - fallbackDrivers);
-                        const peopleLabel = eventPeopleLabel(summaryDrivers, summaryPassengers);
+                        const onlyMe = isDriver ? summaryDrivers === 1 && summaryPassengers === 0 && !!S.myCrew : summaryPassengers === 1 && summaryDrivers === 0;
+                    const peopleLabel = onlyMe ? uiText('поки лише ви') : eventPeopleLabel(summaryDrivers, summaryPassengers);
 
                         const avatarGroupHtml = organizers.slice(0, 4).map(o => {
                             return renderAvatarInline(o.name || '?', o.photo_url || '', 20, 'avatar-mini');
@@ -15102,7 +15436,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                                         <span class="event-icon-badge">✅</span>
                                         <span class="event-meta-info">
                                             <span class="event-goal-name">${escapeHtml(title)}</span>
-                                            <span class="event-stats">${uiHtml('Ви в події · {creator} · {people}', { creator: creatorDisplay, people: peopleLabel })}</span>
+                                            <span class="event-stats">${dir.creator_name ? uiHtml('Ви в події · {creator} · {people}', { creator: creatorDisplay, people: peopleLabel }) : escapeHtml(uiText('Ви в події') + ' · ' + peopleLabel)}</span>
                                         </span>
                                     </span>
                                     <span class="event-arrow" id="event-arrow-icon">${S.eventAccordionExpanded ? '▲' : '▼'}</span>
@@ -15187,50 +15521,19 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                     }
                 }
 
-                // Context-specific info block
-                let contextHintHtml = '';
-                if (isDriver) {
-                    if (S.myCrew) {
-                        contextHintHtml = `
-                            <div style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.15);margin-top:12px;text-align:left;">
-                                <span style="font-size:16px;flex-shrink:0;">${manualSearchMode ? '📍' : '📡'}</span>
-                                <span style="font-size:12px;color:var(--text-secondary);line-height:1.4;">${manualSearchMode
-                                    ? uiText('Ручний режим: відкрийте карту й самі оберіть попутника. Запрошення зʼявиться лише після вашого кліку.')
-                                    : uiText('Автопошук показує перших попутників за кількістю вільних місць. Запит або запрошення створиться тільки після вашого кліку.')}</span>
-                            </div>`;
-                    } else {
-                        contextHintHtml = `
-                            <div style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:rgba(251,191,36,0.06);border:1px solid rgba(251,191,36,0.18);margin-top:12px;text-align:left;">
-                                <span style="font-size:16px;flex-shrink:0;">💡</span>
-                                <span style="font-size:12px;color:var(--text-secondary);line-height:1.4;" data-i18n="ui.888">Вкажіть кількість місць у профілі, щоб попутники бачили ваш екіпаж.</span>
-                            </div>`;
-                    }
-                } else {
-                    contextHintHtml = `
-                        <div style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.15);margin-top:12px;text-align:left;">
-                            <span style="font-size:16px;flex-shrink:0;">${manualSearchMode ? '📍' : '📡'}</span>
-                            <span style="font-size:12px;color:var(--text-secondary);line-height:1.4;">${manualSearchMode
-                                ? uiText('Ручний режим: відкрийте карту й самі оберіть екіпаж.')
-                                : uiText('Автопошук активний: WayTandem покаже пропозицію, але запит зʼявиться лише після вашого кліку.')}</span>
-                        </div>
-                        ${manualSearchMode ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="switchScreen('explore'); focusActiveMapContext();" data-i18n="ui.891">🗺 Обрати екіпаж на карті</button>` : ''}`;
-                }
-
-                const freshnessText = formatRadarSyncAge(S.lastHydrateAt || S.lastMapSyncAt);
+                // Owner 31.12: the folded search strip already says how the search goes. The big card that repeated it is gone;
+                // what is left here gives an action: the seats, the missing number of seats, the map for a manual search.
+                const todoHtml = capacityPanelHtml
+                    + (isDriver && !S.myCrew ? `
+                        <div style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:rgba(251,191,36,0.06);border:1px solid rgba(251,191,36,0.18);text-align:left;">
+                            <span style="font-size:16px;flex-shrink:0;">💡</span>
+                            <span style="font-size:12px;color:var(--text-secondary);line-height:1.4;" data-i18n="ui.888">Вкажіть кількість місць у профілі, щоб попутники бачили ваш екіпаж.</span>
+                        </div>` : '')
+                    + (!isDriver && manualSearchMode ? `<button class="btn btn-secondary" style="width:100%;" onclick="switchScreen('explore'); focusActiveMapContext();" data-i18n="ui.891">🗺 Обрати екіпаж на карті</button>` : '');
 
                 container.innerHTML = `
                     ${eventAccordionHtml}
-                    <div class="card animate-in" style="margin-top:10px;text-align:center;">
-                        <div class="status-header">
-                            ${uiHtml('🟢 Ви в події · {mode}', { mode: searchModeLabel })}
-                        </div>
-                        ${capacityPanelHtml}
-                        ${contextHintHtml}
-                        <div class="freshness-indicator" style="justify-content:center;width:100%;margin-top:12px;">
-                            <span class="pulse-dot"></span>
-                            <span>${uiHtml('Актуально: {t}', { t: freshnessText })}</span>
-                        </div>
-                    </div>
+                    ${todoHtml ? `<div class="card animate-in" style="margin-top:10px;text-align:center;">${todoHtml}</div>` : ''}
                     <div style="padding:0 16px;margin-top:16px;margin-bottom:20px;max-width:360px;margin-left:auto;margin-right:auto;">
                         <button class="btn btn-danger" style="width:100%;background:transparent;color:var(--red);border:1px solid rgba(248,113,113,0.2);" onclick="confirmLeaveDirection(${dirId})" data-i18n="ui.393">🚪 Вийти з події</button>
                     </div>
@@ -15791,6 +16094,22 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             hintFoldedSearchArrowOnce(panel);
         }
 
+        // Owner 31.12: away from the map the search keeps quiet, one folded strip. A touch still opens it.
+        function foldAutoSearchPanel() {
+            const meta = document.getElementById('map-result-panel')?._mapResultMeta;
+            if (S.mapResultCollapsed || meta?.kind !== 'auto_search') return;
+            S.mapResultCollapsed = S.mapResultCollapseTouched = true; persistCriticalState();
+            openMapAutoSearchPanel(meta.dirId);
+        }
+
+        // The bell in place of the little picture in the words: crossed out, proposals no longer come by themselves; whole, they do.
+        function searchSwitchLook(html) {
+            return String(html).replace(/(<button[^>]*data-search-switch="(manual|auto)"[^>]*)>\S+\s+([^<]+)</, (all, tag, mode, words) => {
+                const off = mode === 'manual', help = off ? uiText('Пропозиції більше не приходитимуть самі') : uiText('Пропозиції приходитимуть самі');
+                return `${tag} title="${escapeAttr(help)}" aria-label="${escapeAttr(words + '. ' + help)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10.500A6 6 0 0 1 18 10.500C18 15 20 16 20 17.500H4C4 16 6 15 6 10.500ZM10 20.500A2.200 2.200 0 0 0 14 20.500M12 2.500V4.500"/>${off ? '<path d="M3.500 3.500L20.500 21"/>' : ''}</svg><span>${words}</span><`;
+            });
+        }
+
         function openMapResultPanel(html, meta = null, stripHtml = null) {
             const panel = document.getElementById('map-result-panel');
             if (!panel) return;
@@ -15798,7 +16117,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             // S.mapResultCollapsed) — тоді нижнє меню доступне. Без stripHtml
             // банер завжди повний (перекриває нав).
             const micro = !!(stripHtml && (meta?.kind === 'outgoing' || S.mapResultCollapsed));
-            panel.innerHTML = micro ? stripHtml : html;
+            panel.innerHTML = micro ? stripHtml : searchSwitchLook(html);
             panel.classList.add('open');
             panel.classList.toggle('collapsed', micro);
             panel._mapResultMeta = meta;
@@ -18173,6 +18492,7 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
             body.innerHTML = html;
             body.style.maxHeight = options?.maxHeight || '';
             body.style.height = '';   // D357 r3: a refresh-time height hold belongs to the sheet that set it
+            document.body.classList.toggle('welcome-open', String(html).includes('data-welcome="true"'));
             document.getElementById('sheet-backdrop').classList.add('open');
             document.getElementById('sheet').classList.add('open');
             const sheet = document.getElementById('sheet');
@@ -18297,6 +18617,8 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
                 S.matchSheetOpen = false;
                 S.activeMatchKey = null;
             }
+            if (document.body.classList.contains('welcome-open')) { localStorage.setItem('wt_welcome_seen', '1'); localStorage.setItem(welcomeFoldKey(), '1'); if (typeof titAfterWelcome === 'function') setTimeout(titAfterWelcome, 120); }
+            document.body.classList.remove('welcome-open');
             S.roleGateOpen = false;
             S.directionInviteSheetOpen = false;
             clearViewedDirection();
@@ -18344,24 +18666,76 @@ body[data-screen]:not([data-screen="explore"]) #sub-bar [data-map-scope-toggle]{
         });
 
         // ─── WELCOME SHEET ───
+        // Власник 27.12 і 30.12.2026: спершу подія, потім роль. Макет Астри 30.12: мапа жива за аркушем, події на ній підписані.
+        function leaveWelcome(screen) {
+            localStorage.setItem('wt_welcome_seen', '1'); closeSheet();
+            if (screen === 'news') { newsContext(); S.newsScope = 'all'; }      // «Усі новини» means all, also for one who is already in an event
+            if (screen) switchScreen(screen);
+            const events = screen === 'explore' && S.map && welcomeMayFrame() && !S.mapViewHeldByUser ? nearestWelcomeEvents() : [];
+            if (events.length) fitWelcomeEvents(events, 88, 60);      // мапа тепер відкрита вся: події стають нижче фільтрів
+        }
+        function welcomeRead() { localStorage.setItem('wt_welcome_seen', '1'); localStorage.setItem(welcomeFoldKey(), '1'); }
+        // Людина лишається в шторці над мапою: найближчі за датою події тут-таки, повна стрічка за окремим словом (власник 31.12.2026).
+        function showWelcomeNews() {
+            welcomeRead();
+            const d = new Date(), today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()), at = p => Date.UTC(p.year, p.month - 1, p.day), seen = new Set();
+            const soon = [...(Array.isArray(S.news) ? S.news : []), ...mapEventPointsForDiscovery('all')].map(e => ({ e, id: Number(e?.direction_id || 0), start: eventDateParts(e?.start_date) || eventDateParts(e?.end_date), end: eventDateParts(e?.end_date) || eventDateParts(e?.start_date) }))
+                .filter(k => k.id && k.start && at(k.end) >= today && !seen.has(k.id) && seen.add(k.id)).sort((a, b) => at(a.start) - at(b.start)).slice(0, innerHeight < 620 ? 2 : 3);
+            const rows = soon.map(({ e, id, start }) => {
+                const kind = classifyNewsItem(e), left = Math.max(0, Math.round((at(start) - today) / 86400000)), when = formatEventDateRange(e.start_date, e.end_date), where = String(e.meeting_point || '').trim();
+                const wait = left === 0 ? uiText('вже триває') : left === 1 ? uiText('завтра') : uiFmt('через {n} дн.', { n: left });
+                return `<button type="button" class="soon-row" onclick="openDirection(${id})"><span class="map-pin map-pin-event map-pin-${escapeAttr(kind)}" aria-hidden="true">${itemIcon(e, kind, false)}${eventDateRing(e)}</span><span class="soon-text"><b>${escapeHtml(e.title || uiFmt('Подія #{n}', { n: id }))}</b><small>${escapeHtml([when, where].filter(Boolean).join(' · '))}</small></span><span class="soon-left ${left <= 3 ? 'now' : ''}">${escapeHtml(wait)}</span></button>`;
+            }).join('');
+            openSheet(`<div class="welcome welcome-list" data-welcome="true">
+                    <div class="welcome-head"><button type="button" class="welcome-back" onclick="showWelcomeSheet()" aria-label="${escapeAttr(uiText('Назад'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button><div><div class="sheet-title" data-welcome-title="true">${uiText('Новини')}</div><p class="soon-sub">${uiText('Найближчі події')}</p></div></div>
+                    ${rows || `<p class="welcome-first">${uiText('Подій поки нема')}</p>`}
+                    <div class="soon-foot"><button type="button" class="soon-map" onclick="leaveWelcome('explore')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21ZM9 3V19M15 5V21"/></svg>${uiText('На мапу')}</button><button type="button" class="welcome-more" onclick="leaveWelcome('news')">${uiText('Усі новини')}</button></div>
+                </div>`);
+            foldWelcome(false); greetWithTit();
+        }
+        // Слова видно, доки людина не закрила вітання вперше. Далі логотип показує самі три дії, «?» повертає слова (власник 30.12.2026).
+        function welcomeFoldKey() { return 'wt_welcome_folded:' + String(S.userId || 'guest'); }
+        function foldWelcome(on) {
+            const help = document.getElementById('welcome-help'), words = uiText('Показати пояснення');
+            document.getElementById('sheet').classList.toggle('welcome-folded', on);
+            help.title = words; help.setAttribute('aria-label', words);
+            frameWelcomeEvents();
+        }
+        function nearestWelcomeEvents() {
+            const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const day = v => String(v || '').slice(0, 10), start = e => day(e.start_date) || day(e.end_date), over = e => day(e.end_date) || day(e.start_date);
+            return mapEventPointsForDiscovery('all').filter(e => over(e) >= today).sort((a, b) => start(a).localeCompare(start(b))).slice(0, 3);
+        }
+        function fitWelcomeEvents(events, above, below) {
+            S.map.fitBounds(L.latLngBounds(events.map(e => [Number(e.lat), Number(e.lng)])), { animate: false, maxZoom: 10, paddingTopLeft: [44, above], paddingBottomRight: [44, below] });
+        }
+        // Найближчі події стають у видиму частину мапи над аркушем. Людина торкнулась мапи: більше її не рухаємо.
+        function frameWelcomeEvents(tries = 20) {
+            if (!document.body.classList.contains('welcome-open') || S.currentScreen !== 'explore' || !S.map) return;
+            if (!welcomeMayFrame() || S.mapViewHeldByUser) return;
+            const events = nearestWelcomeEvents();
+            if (!events.length) { if (tries > 0) setTimeout(() => frameWelcomeEvents(tries - 1), 400); return; }
+            // Поки шторка їде вгору, її поточний верх ще не є межею мапи.
+            const sheet = document.getElementById('sheet'), box = S.map.getContainer().getBoundingClientRect();
+            const top = Math.min(box.bottom, innerHeight - sheet.offsetHeight);
+            const seen = top - box.top, first = [Number(events[0].lat), Number(events[0].lng)];
+            if (seen < 183) { S.map.setView(first, 8, { animate: false }); S.map.panBy([0, box.height / 2 - Math.max(30, seen / 2 - 24)], { animate: false }); }      // мало мапи: одна подія зблизька
+            else fitWelcomeEvents(events, 36, Math.max(40, box.bottom - top + 34));
+        }
         function showWelcomeSheet() {
             const welcomeText = `
                 <div class="welcome" data-welcome="true">
-                    <div class="sheet-title" data-welcome-title="true">${uiText('Вітаємо у WayTandem!')}</div>
-                    <p class="welcome-lead">${uiText('Спільні поїздки на події: знаходьте водія чи попутників і їдьте разом.')}</p>
-                    <p class="welcome-how">${uiText('Знайдіть подію, натисніть «Візьму участь» і оберіть:')}</p>
-                    <div class="welcome-role" style="--role:#38bdf8;"><strong>${uiText('🚗 Можу взяти людей')}</strong><span>${uiText('Відкрийте вільні місця в авто. Попутники попросяться, а ви обираєте.')}</span></div>
-                    <div class="welcome-role" style="--role:#34d399;"><strong>${uiText('👤 Шукаю місце')}</strong><span>${uiText('Оберіть водія на мапі або зачекайте, поки він вас покличе.')}</span></div>
-                    <p class="welcome-how">${uiText('Нема вашої події?')}</p>
-                    <div class="welcome-role" style="--role:#fbbf24;"><strong>${uiText('📣 Організатор: збираю людей')}</strong><span>${uiText('У «Каталозі» натисніть «Додати подію» й запросіть людей. Можна додати чат. Кермувати не обов’язково.')}</span></div>
-                </div>
-                <div class="sheet-actions welcome-actions">
-                    <button class="btn btn-primary" onclick="closeSheet(); localStorage.setItem('wt_welcome_seen', '1'); switchScreen('explore');">${uiText('🗺️ Знайти подію на мапі')}</button>
-                    <button class="btn btn-secondary" onclick="closeSheet(); localStorage.setItem('wt_welcome_seen', '1'); switchScreen('board');">${uiText('Перейти до каталогу')}</button>
-                    <button class="btn btn-ghost" onclick="closeSheet(); localStorage.setItem('wt_welcome_seen', '1');" data-i18n="ui.043">Закрити</button>
+                    <div class="welcome-words" onclick="leaveWelcome()"><div class="sheet-title" data-welcome-title="true">${uiText('Вітаємо у WayTandem!').replace('WayTandem', '<span class="accent">Way</span>Tandem')}</div>
+                    <p class="welcome-lead">${uiText('Знаходьте цікаві події та їдьте разом.')}</p>
+                    <p class="welcome-first">${uiText('Оберіть подію, а потім знайдіть водія або візьміть попутників.')}</p></div>
+                    <button type="button" class="welcome-tile map" onclick="leaveWelcome('explore')"><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21ZM9 3V19M15 5V21"/></svg>${uiText('Знайти подію на мапі')}</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
+                    <button type="button" class="welcome-tile news" onclick="showWelcomeNews()"><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3H18V19Q18 21 20 21H5Q3 21 3 19V3ZM18 8H22V19Q22 21 20 21M7 8H14M7 12H14M7 16H11"/></svg>${uiText('Події в новинах')}</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
+                    <button type="button" class="welcome-tile add" onclick="welcomeRead(); mapPlus()"><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20M12 4V20"/></svg>${uiText('Додати подію')}</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
                 </div>
             `;
             openSheet(welcomeText);
+            foldWelcome(localStorage.getItem(welcomeFoldKey()) === '1');
+            requestAnimationFrame(() => frameWelcomeEvents());
             const body = document.getElementById('sheet-body'); body.style.setProperty('--welcome-pad', getComputedStyle(body).paddingBottom);
             if (typeof greetWithTit === 'function') greetWithTit();
         }
